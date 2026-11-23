@@ -14,10 +14,8 @@ import torch
 import torch.distributed
 from torch.distributions.utils import logits_to_probs
 
-import pufferlib
-import pufferlib.pufferl
-from pufferlib.muon import Muon
-from pufferlib import _C
+from .muon import Muon
+from . import _C, models
 if _C.precision_bytes != 4:
     raise RuntimeError(
         f'_C was compiled with bf16 precision (precision_bytes={_C.precision_bytes}). '
@@ -183,7 +181,8 @@ class PuffeRL:
 
         self.model_size = sum(p.numel() for p in policy.parameters() if p.requires_grad)
         if verbose:
-            pufferlib.pufferl.print_dashboard(args, self.model_size, {}, clear=True)
+            from . import pufferl
+            pufferl.print_dashboard(args, self.model_size, {}, clear=True)
 
 
     @property
@@ -473,16 +472,15 @@ class Profile:
         return out
 
 def load_policy(args, vec):
-    import pufferlib.models
     policy_kwargs = args['policy']
-    network_cls = getattr(pufferlib.models, args['torch']['network'])
-    encoder_cls = getattr(pufferlib.models, args['torch']['encoder'])
-    decoder_cls = getattr(pufferlib.models, args['torch']['decoder'])
+    network_cls = getattr(models, args['torch']['network'])
+    encoder_cls = getattr(models, args['torch']['encoder'])
+    decoder_cls = getattr(models, args['torch']['decoder'])
 
     network = network_cls(**policy_kwargs)
     encoder = encoder_cls(vec.obs_size, policy_kwargs['hidden_size'])
     decoder = decoder_cls(vec.act_sizes, policy_kwargs['hidden_size'])
-    policy = pufferlib.models.Policy(encoder, decoder, network)
+    policy = models.Policy(encoder, decoder, network)
 
     device = 'cuda' if _C.gpu else 'cpu'
     policy = policy.to(device)
