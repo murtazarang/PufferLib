@@ -1,7 +1,6 @@
 from pdb import set_trace as T
 
-import gym
-import shimmy
+import gymnasium as gym
 import functools
 
 import pufferlib
@@ -31,7 +30,6 @@ def make(name, buf=None, seed=0):
     pufferlib.environments.try_import('minihack')
     obs_key = minihack.base.MH_DEFAULT_OBS_KEYS + EXTRA_OBS_KEYS
     env = gym.make(name, observation_keys=obs_key)
-    env = shimmy.GymV21CompatibilityV0(env=env)
     env = MinihackWrapper(env)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
 
