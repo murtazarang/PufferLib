@@ -15,7 +15,7 @@ def env_creator(name='doom'):
 def make(name, framestack=1, render_mode='rgb_array', buf=None, seed=0):
     '''Atari creation function with default CleanRL preprocessing based on Stable Baselines3 wrappers'''
     if name == 'doom':
-        name = 'VizdoomHealthGatheringSupreme-v0'
+        name = 'VizdoomHealthGatheringSupreme-v1'
 
     #pufferlib.environments.try_import('vizdoom', 'gymnasium_wrapper')
     from stable_baselines3.common.atari_wrappers import (
@@ -29,7 +29,7 @@ def make(name, framestack=1, render_mode='rgb_array', buf=None, seed=0):
     # TODO: Fix try_import
     from vizdoom import gymnasium_wrapper
     with pufferlib.Suppress():
-        env = gym.make(name, render_mode=render_mode)
+        env = gym.make(name, render_mode=render_mode, screen_resolution='RES_160X120', screen_format='GRAY8')
 
     env = DoomWrapper(env) # Don't use standard postprocessor
 

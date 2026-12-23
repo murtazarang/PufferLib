@@ -10,6 +10,7 @@ def env_creator(name='MountainCarContinuous-v0'):
 
 def make(name, render_mode='rgb_array', buf=None, seed=0):
     '''Create an environment by name'''
+    name = {'mountaincar-continuous': 'MountainCarContinuous-v0'}.get(name, name)
     env = gymnasium.make(name, render_mode=render_mode)
     if name == 'MountainCarContinuous-v0':
         env = MountainCarWrapper(env)

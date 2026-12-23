@@ -28,7 +28,7 @@ SOFTWARE.
 import os
 
 import cv2
-import gym
+import gymnasium as gym
 import numpy as np
 from numba import njit
 from nle import nethack

@@ -1,6 +1,5 @@
 from pdb import set_trace as T
 
-import gym
 import gymnasium
 import numpy as np
 import functools
