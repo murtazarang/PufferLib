@@ -9,7 +9,7 @@ import pufferlib.environments
 def env_creator(name='cooperative_pong_v6'):
     return functools.partial(make, name)
 
-def make(name, buf=None):
+def make(name, buf=None, seed=0):
     pufferlib.environments.try_import('pettingzoo.butterfly', 'butterfly')
     if name == 'cooperative_pong_v6':
         from pettingzoo.butterfly import cooperative_pong_v6 as pong

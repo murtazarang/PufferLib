@@ -14,7 +14,7 @@ ALIASES = {
 def env_creator(name='cartpole'):
     return functools.partial(make, name)
 
-def make(name, render_mode='rgb_array', buf=None):
+def make(name, render_mode='rgb_array', buf=None, seed=0):
     '''Create an environment by name'''
 
     if name in ALIASES:

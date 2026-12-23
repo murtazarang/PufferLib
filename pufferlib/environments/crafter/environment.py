@@ -17,7 +17,7 @@ class TransposeObs(gym.Wrapper):
 def env_creator(name='crafter'):
     return functools.partial(make, name)
 
-def make(name, buf=None):
+def make(name, buf=None, seed=0):
     '''Crafter creation function'''
     if name == 'crafter':
         name = 'CrafterReward-v1'

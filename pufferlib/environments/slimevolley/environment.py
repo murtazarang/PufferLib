@@ -13,7 +13,7 @@ import pufferlib.environments
 def env_creator(name='SlimeVolley-v0'):
     return functools.partial(make, name)
 
-def make(name, render_mode='rgb_array', buf=None):
+def make(name, render_mode='rgb_array', buf=None, seed=0):
     if name == 'slimevolley':
         name = 'SlimeVolley-v0'
 

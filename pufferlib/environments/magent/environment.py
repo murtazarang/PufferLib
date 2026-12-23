@@ -11,7 +11,7 @@ def env_creator(name='battle_v4'):
     return functools.partial(make, name)
     pufferlib.environments.try_import('pettingzoo.magent', 'magent')
 
-def make(name, buf=None):
+def make(name, buf=None, seed=0):
     '''MAgent Battle V4 creation function'''
     if name == 'battle_v4':
         from magent2.environments import battle_v4

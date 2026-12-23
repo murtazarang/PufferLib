@@ -37,7 +37,7 @@ class DmLab(gymnasium.Env):
             self.obs = self.lab.observations()['RGB_INTERLEAVED']
         return self.obs, reward, False, not running, {}
 
-def make(name, buf=None):
+def make(name, buf=None, seed=0):
     '''Deepmind Lab binding creation function
     dm-lab requires extensive setup. Currently dropped frop PufferTank.
     Let us know if you need this for your work.'''

@@ -12,7 +12,7 @@ import pufferlib.environments
 def env_creator(name='doom'):
     return functools.partial(make, name)
 
-def make(name, framestack=1, render_mode='rgb_array', buf=None):
+def make(name, framestack=1, render_mode='rgb_array', buf=None, seed=0):
     '''Atari creation function with default CleanRL preprocessing based on Stable Baselines3 wrappers'''
     if name == 'doom':
         name = 'VizdoomHealthGatheringSupreme-v0'

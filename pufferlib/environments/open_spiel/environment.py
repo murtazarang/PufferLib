@@ -17,7 +17,7 @@ def make(
         n_rollouts=5,
         max_simulations=10,
         min_simulations=None,
-        buf=None
+        buf=None, seed=0
     ):
     '''OpenSpiel creation function'''
     pyspiel = pufferlib.environments.try_import('pyspiel', 'open_spiel')

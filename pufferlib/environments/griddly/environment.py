@@ -16,7 +16,7 @@ def env_creator(name='spiders'):
     return functools.partial(make, name)
 
 # TODO: fix griddly
-def make(name, buf=None):
+def make(name, buf=None, seed=0):
     '''Griddly creation function
 
     Note that Griddly environments do not have observation spaces until

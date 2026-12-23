@@ -11,7 +11,7 @@ import pufferlib
 def env_creator(name='car-racing'):
     return functools.partial(make, name=name)
 
-def make(name, domain_randomize=True, continuous=False, render_mode='rgb_array', buf=None):
+def make(name, domain_randomize=True, continuous=False, render_mode='rgb_array', buf=None, seed=0):
     if name == 'car-racing':
         name = 'CarRacing-v3'
 
