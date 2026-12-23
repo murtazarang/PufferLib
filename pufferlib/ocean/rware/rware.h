@@ -154,6 +154,7 @@ struct CRware {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log* agent_logs;
     Log log;
     float* scores;

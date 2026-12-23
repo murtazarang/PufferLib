@@ -36,6 +36,7 @@ int main() {
     env.actions = calloc(3*env.num_agents, sizeof(int));
     env.rewards = calloc(env.num_agents, sizeof(float));
     env.terminals = calloc(env.num_agents, sizeof(unsigned char));
+    env.truncations = calloc(env.num_agents, sizeof(unsigned char));
 
     // Always call reset and render first
     c_reset(&env);
@@ -204,6 +205,7 @@ int main() {
     free(env.actions);
     free(env.rewards);
     free(env.terminals);
+    free(env.truncations);
     c_close(&env);
 }
 

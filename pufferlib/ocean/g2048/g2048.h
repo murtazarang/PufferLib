@@ -60,6 +60,7 @@ typedef struct {
     int* actions;                   // Required
     float* rewards;                 // Required
     unsigned char* terminals;       // Required
+    unsigned char* truncations;
 
     bool can_go_over_65536;         // Set false for training, true for eval
     float reward_scaler;            // Pufferlib clips rew from -1 to 1, adjust the resulting rew accordingly
@@ -300,8 +301,6 @@ void c_reset(Game* game) {
     game->snake_reward = 0;
     game->is_snake_state = false;
     game->stop_at_65536 = game->can_go_over_65536;
-
-    if (game->terminals) game->terminals[0] = 0;
 
     // End game envs only do endgame curriculum
     if (game->is_endgame_env) {
@@ -586,7 +585,8 @@ void c_step(Game* game) {
     bool game_over = is_game_over(game);
     bool max_ticks_reached = game->tick >= game->max_episode_ticks;
     bool max_level_reached = game->stop_at_65536 && game->max_tile >= 16;
-    game->terminals[0] = (game_over || max_ticks_reached || max_level_reached) ? 1 : 0;
+    game->terminals[0] = (game_over || max_level_reached) ? 1 : 0;
+    game->truncations[0] = max_ticks_reached && !game->terminals[0];
 
     // Game over penalty overrides other rewards
     if (game_over) {
@@ -601,7 +601,7 @@ void c_step(Game* game) {
     game->rewards[0] = reward;
     game->episode_reward += reward;
 
-    if (game->terminals[0]) {
+    if (game->terminals[0] || game->truncations[0]) {
         add_log(game);
         c_reset(game);
     }

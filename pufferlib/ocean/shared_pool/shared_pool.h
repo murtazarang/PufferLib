@@ -412,7 +412,6 @@ void c_reset(CCpr *env) {
   init_foods(env);
   memset(env->observations, 0, env->num_agents * env->obs_size * sizeof(unsigned char));
   //memset(env->truncations, 0, env->num_agents * sizeof(unsigned char));
-  memset(env->terminals, 0, env->num_agents * sizeof(unsigned char));
   memset(env->masks, 1, env->num_agents * sizeof(unsigned char));
   compute_observations(env);
 }
@@ -548,6 +547,8 @@ void c_step(CCpr *env) {
   env->tick++;
 
   memset(env->rewards, 0, env->num_agents * sizeof(float));
+  memset(env->terminals, 0, env->num_agents * sizeof(unsigned char));
+  memset(env->truncations, 0, env->num_agents * sizeof(unsigned char));
   memset(env->interactive_food_agent_count, 0,
          (env->width * env->height + 7) / 8);
 
@@ -595,6 +596,7 @@ void c_step(CCpr *env) {
   env->log.food_nb = env->foods->size;
   compute_observations(env);
   if (alive_agents == 0 || env->tick > 1000) {
+    for (int i = 0; i < env->num_agents; i++) env->truncations[i] = env->agents[i].hp > 0;
     c_reset(env);
     if (alive_agents == 0) {
       memset(env->terminals, 1, env->num_agents * sizeof(unsigned char)); 

@@ -63,6 +63,7 @@ typedef struct {
   int *actions;
   float *rewards;
   unsigned char *terminals;
+  unsigned char *truncations;
   int size;
   Vector2 player_position;
   Vector2 player_vel;
@@ -447,6 +448,7 @@ void step_frame(Asteroids *env, int action) {
 void c_step(Asteroids *env) {
   env->rewards[0] = 0;
   env->terminals[0] = 0;
+  env->truncations[0] = 0;
   env->thruster_on = 0;
 
   // only when rendering
@@ -461,7 +463,7 @@ void c_step(Asteroids *env) {
 
   env->episode_return += env->rewards[0];
   if (env->terminals[0] == 1 || env->tick > MAX_TICK) {
-    env->terminals[0] = 1;
+    env->truncations[0] = !env->terminals[0];
     add_log(env);
     c_reset(env);
     return;

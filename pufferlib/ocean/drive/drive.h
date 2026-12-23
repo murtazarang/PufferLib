@@ -169,6 +169,7 @@ struct Drive {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log log;
     Log* logs;
     int num_agents;

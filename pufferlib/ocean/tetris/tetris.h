@@ -74,6 +74,7 @@ typedef struct Tetris {
 	int *actions;
 	float *rewards;
 	unsigned char *terminals;
+	unsigned char *truncations;
 	int dim_obs;
 	int num_float_obs;
 
@@ -130,6 +131,7 @@ void allocate(Tetris *env) {
 	env->actions = (int *)calloc(1, sizeof(int));
 	env->rewards = (float *)calloc(1, sizeof(float));
 	env->terminals = (unsigned char *)calloc(1, sizeof(unsigned char));
+	env->truncations = (unsigned char *)calloc(1, sizeof(unsigned char));
 }
 
 void c_close(Tetris *env) {
@@ -141,6 +143,7 @@ void free_allocated(Tetris *env) {
 	free(env->actions);
 	free(env->observations);
 	free(env->terminals);
+	free(env->truncations);
 	free(env->rewards);
 	c_close(env);
 }
@@ -494,6 +497,7 @@ void place_tetromino(Tetris *env) {
 
 void c_step(Tetris *env) {
 	env->terminals[0] = 0;
+	env->truncations[0] = 0;
 	env->rewards[0] = 0.0;
 	env->tick += 1;
 	env->tick_fall += 1;
@@ -590,6 +594,7 @@ void c_step(Tetris *env) {
 	}
 
 	if (env->terminals[0] == 1 || (env->tick >= MAX_TICKS)) {
+		env->truncations[0] = !env->terminals[0];
 		// TraceLog(LOG_INFO, "Game reset. Score: %d", env->score);
 		// TraceLog(LOG_INFO, "I:%d O:%d T:%d S:%d Z:%d J:%d L:%d",
 		// 	env->tetromino_counts[1], env->tetromino_counts[0], env->tetromino_counts[4],

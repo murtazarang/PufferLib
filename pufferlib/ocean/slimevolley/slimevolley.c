@@ -34,6 +34,7 @@ int main() {
     env.actions = (float*)calloc(num_actions*env.num_agents, sizeof(float));
     env.rewards = (float*)calloc(env.num_agents, sizeof(float));
     env.terminals = (unsigned char*)calloc(env.num_agents, sizeof(unsigned char));
+    env.truncations = (unsigned char*)calloc(env.num_agents, sizeof(unsigned char));
     // Always call reset and render first
     c_reset(&env);
     c_render(&env);
@@ -60,5 +61,6 @@ int main() {
     free(env.actions);
     free(env.rewards);
     free(env.terminals);
+    free(env.truncations);
     c_close(&env);
 }

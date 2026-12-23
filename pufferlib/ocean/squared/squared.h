@@ -36,6 +36,7 @@ typedef struct {
     int* actions; // Required. int* for discrete/multidiscrete, float* for box
     float* rewards; // Required
     unsigned char* terminals; // Required. We don't yet have truncations as standard yet
+    unsigned char* truncations;
     int size;
     int tick;
     int r;
@@ -71,6 +72,7 @@ void c_step(Squared* env) {
 
     int action = env->actions[0];
     env->terminals[0] = 0;
+    env->truncations[0] = 0;
     env->rewards[0] = 0;
 
     env->observations[env->r*env->size + env->c] = EMPTY;
@@ -85,12 +87,10 @@ void c_step(Squared* env) {
         env->c -= 1;
     }
 
-    if (env->tick > 3*env->size 
-            || env->r < 0
-            || env->c < 0
-            || env->r >= env->size
-            || env->c >= env->size) {
-        env->terminals[0] = 1;
+    int oob = env->r < 0 || env->c < 0 || env->r >= env->size || env->c >= env->size;
+    if (oob || (env->tick > 3*env->size && env->observations[env->r*env->size + env->c] != TARGET)) {
+        env->terminals[0] = oob;
+        env->truncations[0] = !oob;
         env->rewards[0] = -1.0;
         add_log(env);
         c_reset(env);

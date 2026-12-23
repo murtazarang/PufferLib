@@ -88,6 +88,7 @@ typedef struct Blastar {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log log;
 } Blastar;
 
@@ -197,6 +198,7 @@ bool check_collision(float x1, float y1, float w1, float h1, float x2, float y2,
 }
 
 void c_step(Blastar* env) {
+    env->terminals[0] = 0;
     if (env->game_over) {
         if (env->terminals) env->terminals[0] = 1;
         add_log(env);

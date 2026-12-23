@@ -22,11 +22,13 @@ int main() {
 
     unsigned char observations[OBS_DIM] = {0};
     unsigned char terminals[1] = {0};
+    unsigned char truncations[1] = {0};
     int actions[1] = {0};
     float rewards[1] = {0};
 
     env.observations = observations;
     env.terminals = terminals;
+    env.truncations = truncations;
     env.actions = actions;
     env.rewards = rewards;
 

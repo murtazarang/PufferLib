@@ -80,6 +80,7 @@ typedef struct Terraform {
     float* rewards;
     float* returns;
     unsigned char* terminals;
+    unsigned char* truncations;
     int size;
     int tick;
     float* orig_map;
@@ -558,7 +559,9 @@ float scoop_dirt(Terraform* env, float x, float y, int bucket_atn, int agent_idx
 
 void c_step(Terraform* env) {
     env->tick += 1;
+    memset(env->rewards, 0, env->num_agents*sizeof(float));
     if ((env->reset_frequency && env->tick % env->reset_frequency == 0) || env->current_total_delta < 0.01f) {
+        memset(env->current_total_delta < 0.01f ? env->terminals : env->truncations, 1, env->num_agents);
         if(env->current_total_delta < 0.01f) {
             for (int i = 0; i < env->num_agents; i++) {
                 env->rewards[i] = 1.0f;
@@ -577,7 +580,7 @@ void c_step(Terraform* env) {
     }
 
     memset(env->terminals, 0, env->num_agents*sizeof(unsigned char));
-    memset(env->rewards, 0, env->num_agents*sizeof(float));
+    memset(env->truncations, 0, env->num_agents*sizeof(unsigned char));
     int (*actions)[3] = (int(*)[3])env->actions; 
     for (int i = 0; i < env->num_agents; i++) {
         env->agent_logs[i].episode_length = env->tick;

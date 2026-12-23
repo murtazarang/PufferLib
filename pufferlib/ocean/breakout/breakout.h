@@ -43,6 +43,7 @@ typedef struct Breakout {
     float* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     int score;
     float paddle_x;
     float paddle_y;

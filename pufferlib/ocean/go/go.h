@@ -67,6 +67,7 @@ struct CGo {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log log;
     float score;
     int width;
@@ -157,6 +158,7 @@ void allocate(CGo* env) {
     env->actions = (int*)calloc(1, sizeof(int));
     env->rewards = (float*)calloc(1, sizeof(float));
     env->terminals = (unsigned char*)calloc(1, sizeof(unsigned char));
+    env->truncations = (unsigned char*)calloc(1, sizeof(unsigned char));
 }
 
 void c_close(CGo* env) {
@@ -175,6 +177,7 @@ void free_allocated(CGo* env) {
     free(env->actions);
     free(env->observations);
     free(env->terminals);
+    free(env->truncations);
     free(env->rewards);
     c_close(env);
 }
@@ -623,7 +626,6 @@ void enemy_greedy_easy(CGo* env){
 void c_reset(CGo* env) {
     env->tick = 0;
     // We don't reset the log struct - leave it accumulating like in Pong
-    env->terminals[0] = 0;
     env->score = 0;
     for (int i = 0; i < (env->grid_size)*(env->grid_size); i++) {
         env->board_states[i] = 0;
@@ -659,12 +661,14 @@ void end_game(CGo* env){
 
 void c_step(CGo* env) {
     env->tick += 1;
+    env->terminals[0] = 0;
+    env->truncations[0] = 0;
     env->rewards[0] = 0.0;
     int action = (int)env->actions[0];
     // useful for training , can prob be a hyper param. Recommend to increase with larger board size
     float max_moves = 3 * env->grid_size * env->grid_size;
     if (env->tick > max_moves) {
-         env->terminals[0] = 1;
+         env->truncations[0] = 1;
          end_game(env);
          compute_observations(env);
          return;

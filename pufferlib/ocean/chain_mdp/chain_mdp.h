@@ -29,6 +29,7 @@ typedef struct {
     int* actions; // Required. int* for discrete/multidiscrete, float* for box
     float* rewards; // Required
     unsigned char* terminals; // Required. We don't yet have truncations as standard yet
+    unsigned char* truncations;
     int size;
     int tick;
     unsigned char state; 
@@ -42,6 +43,7 @@ Chain* allocate_chain(Chain *env) {
     env->actions = calloc(1, sizeof(float));
     env->rewards = calloc(1, sizeof(float));
     env->terminals = calloc(1, sizeof(unsigned char));
+    env->truncations = calloc(1, sizeof(unsigned char));
     return env;
 }
 
@@ -50,6 +52,7 @@ void free_allocated(Chain* env) {
     free(env->actions);
     free(env->rewards);
     free(env->terminals);
+    free(env->truncations);
     free(env);
 }
 
@@ -74,6 +77,7 @@ void c_step(Chain* env) {
 
     // Clear previous buffers
     env->terminals[0] = 0;
+    env->truncations[0] = 0;
     env->rewards[0] = 0;
 
     int action = env->actions[0];
@@ -90,7 +94,7 @@ void c_step(Chain* env) {
 
     // Episode is over at N+9 steps
     if (env->tick == env->size + 9) {
-        env->terminals[0] = 1;
+        env->truncations[0] = 1;
         add_log(env);
         c_reset(env);
         return;

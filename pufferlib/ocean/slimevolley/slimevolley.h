@@ -392,6 +392,7 @@ typedef struct {
     float* actions; // Required. int* for discrete/multidiscrete, float* for box
     float* rewards; // Required
     unsigned char* terminals; // Required. We don't yet have truncations as standard yet
+    unsigned char* truncations;
     int num_agents; // Number of agents being trained. Either 1 or 2. If 1, the first agent is trained and the second is a bot.
     float* bot_observations; // Optional, for bot control
     float* bot_actions; // Optional, for bot control
@@ -499,9 +500,11 @@ void abranti_simple_bot(float* obs, float* action) {
 void c_step(SlimeVolley* env) {
     env->rewards[0] = 0;
     env->terminals[0] = 0;
+    env->truncations[0] = 0;
     if (env->num_agents == 2){
         env->rewards[1] = 0;
         env->terminals[1] = 0;
+        env->truncations[1] = 0;
     }
     
     Agent* left = &env->agents[0];
@@ -564,9 +567,10 @@ void c_step(SlimeVolley* env) {
     agent_update_state(right, ball, left);
 
     if (env->tick > MAX_TICKS || left->lives <= 0 || right->lives <= 0){
-        env->terminals[0] = 1;
+        unsigned char* done = (left->lives <= 0 || right->lives <= 0) ? env->terminals : env->truncations;
+        done[0] = 1;
         if (env->num_agents == 2){
-            env->terminals[1] = 1;
+            done[1] = 1;
         }
         env->log.perf = (left->lives - right->lives + 5.0f)  / 10.0f; // normalize to 0-1
         env->log.score = (float)(left->lives - right->lives);

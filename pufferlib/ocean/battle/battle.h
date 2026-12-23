@@ -127,6 +127,7 @@ typedef struct {
     float* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     int width;
     int height;
     float size_x;
@@ -784,6 +785,7 @@ void c_reset(Battle* env) {
 void c_step(Battle* env) {
     memset(env->rewards, 0, env->num_agents/2*sizeof(float));
     memset(env->terminals, 0, env->num_agents/2*sizeof(unsigned char));
+    memset(env->truncations, 0, env->num_agents/2*sizeof(unsigned char));
 
     for (int i=0; i<env->num_agents; i++) {
         Entity* agent = &env->agents[i];
@@ -886,6 +888,7 @@ void c_step(Battle* env) {
     }
 
     if (rand() % 9000 == 0) {
+        for (int i = 0; i < env->num_agents/2; i++) env->truncations[i] = !env->terminals[i];
         c_reset(env);
     }
 

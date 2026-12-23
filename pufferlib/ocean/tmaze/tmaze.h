@@ -30,6 +30,7 @@ typedef struct {
     int* actions; // Required. int* for discrete/multidiscrete, float* for box
     float* rewards; // Required
     unsigned char* terminals; // Required. We don't yet have truncations as standard yet
+    unsigned char* truncations;
     int size; // length of the corridor
     int tick;
 

@@ -20,6 +20,7 @@ struct DroneEnv {
   float *actions;
   float *rewards;
   unsigned char *terminals;
+  unsigned char *truncations;
 
   Log log;
   int tick;

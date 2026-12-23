@@ -37,6 +37,7 @@ struct CConnect4 {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log log;
     Client* client;
 

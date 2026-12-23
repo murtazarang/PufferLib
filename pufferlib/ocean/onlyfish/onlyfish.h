@@ -109,6 +109,7 @@ typedef struct {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     int width;
     int height;
     int num_agents;

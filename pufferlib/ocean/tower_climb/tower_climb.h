@@ -243,6 +243,7 @@ CTowerClimb* allocate() {
     env->actions = (int*)calloc(1, sizeof(int));
     env->rewards = (float*)calloc(1, sizeof(float));
     env->terminals = (unsigned char*)calloc(1, sizeof(unsigned char));
+    env->truncations = (unsigned char*)calloc(1, sizeof(unsigned char));
     return env;
 }
 
@@ -256,6 +257,7 @@ void free_allocated(CTowerClimb* env) {
     free(env->actions);
     free(env->observations);
     free(env->terminals);
+    free(env->truncations);
     free(env->rewards);
     c_close(env);
 }
@@ -330,7 +332,6 @@ void compute_observations(CTowerClimb* env) {
 }
 
 void c_reset(CTowerClimb* env) {
-    env->terminals[0] = 0;
     env->rows_cleared = 0;
     env->goal_reached = false;
     env->celebrationStarted = false;
@@ -799,9 +800,12 @@ int applyAction(PuzzleState* outState, int action,  Level* lvl, int mode, CTower
 }
 
 void c_step(CTowerClimb* env) {
+    env->terminals[0] = 0;
+    env->truncations[0] = 0;
     env->buffer.episode_length += 1.0;
     env->rewards[0] = 0.0;
     if(env->buffer.episode_length > 60){
+         env->truncations[0] = 1;
          env->rewards[0] = 0;
          env->buffer.perf = 0;
          add_log(env);
@@ -810,6 +814,7 @@ void c_step(CTowerClimb* env) {
              env->bannerTriggered = true;
          }
          c_reset(env);
+         return;
     }
     
     // Prevent movement if goal is reached (during celebration)
@@ -825,6 +830,7 @@ void c_step(CTowerClimb* env) {
         return;
     }
     if (move_result == MOVE_DEATH){
+        env->terminals[0] = 1;
         death(env);
         if (env->client && !env->bannerTriggered) {
             trigger_banner(env->client, 2); // Death = failure
@@ -835,6 +841,7 @@ void c_step(CTowerClimb* env) {
     
     // Check for goal state
     if (isGoal(env->state, env->level)) {
+        env->terminals[0] = 1;
         env->goal_reached = true;
         env->rewards[0] = 1.0;
         env->buffer.episode_return +=1.0;

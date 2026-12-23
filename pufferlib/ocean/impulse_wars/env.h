@@ -557,9 +557,6 @@ iwEnv *initEnv(iwEnv *e, uint8_t numDrones, uint8_t numAgents, int8_t mapIdx, ui
 
     e->continuousActions = continuousActions;
 
-    // TODO: remove when puffer bindings add truncations
-    e->truncations = fastCalloc(numDrones, sizeof(uint8_t));
-
     setEnvFrameRate(e);
     e->randState = seed;
     e->needsReset = false;
@@ -1075,6 +1072,7 @@ void stepEnv(iwEnv *e) {
 
     // reset reward buffer
     memset(e->rewards, 0x0, e->numAgents * sizeof(float));
+    memset(e->terminals, 0x0, e->numAgents * sizeof(uint8_t));
 
     for (int i = 0; i < e->frameSkip; i++) {
 #ifdef __EMSCRIPTEN__
@@ -1226,7 +1224,7 @@ void stepEnv(iwEnv *e) {
             }
 
             if (roundOver) {
-                if (e->numDrones != e->numAgents && e->stepsLeft == 0) {
+                if (e->isTraining && e->numDrones != e->numAgents && e->stepsLeft == 0 && deadDrones < e->numDrones - 1 && !allAliveOnSameTeam) {
                     DEBUG_LOG("truncating episode");
                     memset(e->truncations, 1, e->numAgents * sizeof(uint8_t));
                 } else {

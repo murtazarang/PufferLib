@@ -19,6 +19,7 @@ typedef struct {
     int* actions;                // Required field. Ensure type matches in .py and .c
     float* rewards;              // Required field
     unsigned char* terminals;    // Required field
+    unsigned char* truncations;
     int length;
     int goal;
     int tick;

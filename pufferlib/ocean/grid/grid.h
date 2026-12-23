@@ -102,6 +102,7 @@ struct Grid{
     float* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
 };
 
 void init_grid(Grid* env) {
@@ -131,6 +132,7 @@ Grid* allocate_grid(int max_size, int num_agents, int horizon,
     env->actions = calloc(num_agents, sizeof(float));
     env->rewards = calloc(num_agents, sizeof(float));
     env->terminals = calloc(num_agents, sizeof(unsigned char));
+    env->truncations = calloc(num_agents, sizeof(unsigned char));
     init_grid(env);
     return env;
 }
@@ -147,6 +149,7 @@ void free_allocated_grid(Grid* env) {
     free(env->actions);
     free(env->rewards);
     free(env->terminals);
+    free(env->truncations);
     c_close(env);
 }
 
@@ -406,6 +409,7 @@ bool step_agent(Grid* env, int idx) {
 
 void c_step(Grid* env) {
     memset(env->terminals, 0, env->num_agents);
+    memset(env->truncations, 0, env->num_agents);
     memset(env->rewards, 0, env->num_agents*sizeof(float));
     env->tick++;
 
@@ -424,6 +428,7 @@ void c_step(Grid* env) {
 
     if (env->tick >= env->horizon) {
         done = true;
+        for (int i = 0; i < env->num_agents; i++) env->truncations[i] = !env->terminals[i];
         add_log(env, 0);
     }
 

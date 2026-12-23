@@ -694,7 +694,8 @@ struct MMO {
     unsigned char* counts;
     unsigned char* observations;
     float* rewards;
-    float* terminals;
+    unsigned char* terminals;
+    unsigned char* truncations;
     Reward* reward_struct;
     Reward* returns;
     int* actions;
@@ -793,6 +794,7 @@ void allocate_mmo(MMO* env) {
     env->observations = calloc(env->num_players*(11*15*10+47+10), sizeof(unsigned char));
     env->rewards = calloc(env->num_players, sizeof(float));
     env->terminals = calloc(env->num_players, sizeof(float));
+    env->truncations = calloc(env->num_players, sizeof(unsigned char));
     env->actions = calloc(env->num_players, sizeof(int));
     init(env);
 }
@@ -813,6 +815,7 @@ void free_allocated_mmo(MMO* env) {
     free(env->observations);
     free(env->rewards);
     free(env->terminals);
+    free(env->truncations);
     free(env->returns);
     free(env->reward_struct);
     free(env->players);
@@ -1837,6 +1840,8 @@ void c_reset(MMO* env) {
 
 void c_step(MMO* env) {
     env->tick += 1;
+    memset(env->terminals, 0, env->num_players);
+    memset(env->truncations, 0, env->num_players);
     int tick = env->tick;
 
     // Respawn resources
@@ -1890,6 +1895,7 @@ void c_step(MMO* env) {
             } else if (env->pids[adr] == pid) {
                 env->pids[adr] = -1;
             } else if (entity_type == ENTITY_PLAYER) {
+                env->terminals[pid] = 1;
                 spawn(env, entity);
                 adr = map_offset(env, entity->r, entity->c);
                 env->pids[adr] = pid;
@@ -1930,6 +1936,7 @@ void c_step(MMO* env) {
                 entity->min_comb_prof_idx = 0;
                 if (min_comb_prof <= entity->min_comb_prof[0]) {
                     add_player_log(env, pid);
+                    env->truncations[pid] = 1;
 
                     // Has not improved in 500 ticks
                     r = entity->r;

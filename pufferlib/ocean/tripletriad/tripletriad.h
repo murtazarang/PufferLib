@@ -43,6 +43,7 @@ struct CTripleTriad {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log log;
     int card_width;
     int card_height;
@@ -174,6 +175,7 @@ void allocate_ctripletriad(CTripleTriad* env) {
     env->actions = (int*)calloc(1, sizeof(int));
     env->observations = (float*)calloc(env->width*env->height, sizeof(float));
     env->terminals = (unsigned char*)calloc(1, sizeof(unsigned char));
+    env->truncations = (unsigned char*)calloc(1, sizeof(unsigned char));
     env->rewards = (float*)calloc(1, sizeof(float));
     init_ctripletriad(env);
 }
@@ -210,6 +212,7 @@ void free_allocated_ctripletriad(CTripleTriad* env) {
     free(env->actions);
     free(env->observations);
     free(env->terminals);
+    free(env->truncations);
     free(env->rewards);
     c_close(env);
 }
@@ -462,7 +465,9 @@ void c_step(CTripleTriad* env) {
     env->rewards[0] = 0.0;
     int action = env->actions[0];
 
-    if (env->episode_length >= MAX_EPISODE_LENGTH) {
+    env->truncations[0] = 0;
+    if (env->episode_length >= MAX_EPISODE_LENGTH && !env->game_over) {
+        env->truncations[0] = 1;
         env->game_over = 1;
         env->episode_return -= 1.0;
         env->rewards[0] -= 1.0;

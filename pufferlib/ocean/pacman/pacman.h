@@ -121,6 +121,7 @@ typedef struct PacmanEnv {
         int *actions;
         float *rewards;
         char *terminals;
+        char *truncations;
         Log log;
 
         int step_count;
@@ -230,6 +231,7 @@ void allocate(PacmanEnv *env) {
     env->actions = (int *)calloc(1, sizeof(int));
     env->rewards = (float *)calloc(1, sizeof(float));
     env->terminals = (char *)calloc(1, sizeof(char));
+    env->truncations = (char *)calloc(1, sizeof(char));
 }
 
 void c_close(PacmanEnv *env) {
@@ -244,6 +246,7 @@ void free_allocated(PacmanEnv *env) {
     free(env->actions);
     free(env->observations);
     free(env->terminals);
+    free(env->truncations);
     free(env->rewards);
     c_close(env);
 }
@@ -527,6 +530,7 @@ void c_step(PacmanEnv *env) {
 
     env->step_count += 1;
     env->terminals[0] = 0;
+    env->truncations[0] = 0;
     env->rewards[0] = 0.0f;
 
     env->reverse_directions = false;
@@ -561,7 +565,8 @@ void c_step(PacmanEnv *env) {
     if (env->player_caught || env->step_count >= MAX_STEPS || env->remaining_pickups <= 0) {
         add_log(env);
 
-        env->terminals[0] = 1;
+        env->terminals[0] = env->player_caught || env->remaining_pickups <= 0;
+        env->truncations[0] = !env->terminals[0];
         c_reset(env);
     }
 }

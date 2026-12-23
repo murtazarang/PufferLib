@@ -21,6 +21,7 @@ struct Pong {
     float* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     float paddle_yl;
     float paddle_yr;
     float ball_x;

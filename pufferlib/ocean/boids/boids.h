@@ -49,6 +49,7 @@ typedef struct {
     // an array of shape (1) with the summed up reward for all boids
     float* rewards;
     unsigned char* terminals; // Not being used but is required by env_binding.h
+    unsigned char* truncations;
     Boid* boids;
     unsigned int num_boids;
     float margin_turn_factor;

@@ -77,6 +77,7 @@ void allocate(Cartpole* env) {
     env->actions = (float*)calloc(1, sizeof(float));
     env->rewards = (float*)calloc(1, sizeof(float));
     env->terminals = (unsigned char*)calloc(1, sizeof(unsigned char));
+    env->truncations = (unsigned char*)calloc(1, sizeof(unsigned char));
 }
 
 void free_allocated(Cartpole* env) {
@@ -84,6 +85,7 @@ void free_allocated(Cartpole* env) {
     free(env->actions);
     free(env->rewards);
     free(env->terminals);
+    free(env->truncations);
 }
 
 void c_close(Cartpole* env) {
@@ -203,6 +205,7 @@ void c_step(Cartpole* env) {
     env->rewards[0] = done ? 0.0f : 1.0f;
     env->episode_return += env->rewards[0];
     env->terminals[0] = terminated ? 1 : 0;
+    env->truncations[0] = truncated && !terminated;
 
     if (done) {
         add_log(env);

@@ -25,6 +25,7 @@ struct CSnake {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log log;
     Log* snake_logs;
     char* grid;
@@ -199,6 +200,7 @@ void c_reset(CSnake* env) {
 }
 
 void step_snake(CSnake* env, int i) {
+    env->terminals[i] = 0;
     env->snake_logs[i].episode_length += 1;
     int atn = env->actions[i];
     int dr = 0;
@@ -234,6 +236,7 @@ void step_snake(CSnake* env, int i) {
         env->snake_logs[i].score = env->snake_lengths[i];
         env->snake_logs[i].perf = env->snake_logs[i].score / env->snake_logs[i].episode_length;
         add_log(env, i);
+        env->terminals[i] = 1;
         spawn_snake(env, i);
         return;
     }

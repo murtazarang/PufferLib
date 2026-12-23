@@ -33,6 +33,7 @@ typedef struct {
   int *actions;
   float *rewards;
   unsigned char *terminals;
+  unsigned char *truncations;
   int size;
   int tick;
   int current_player;
@@ -658,8 +659,6 @@ void add_log(Checkers *env) {
 // Required function
 void c_reset(Checkers *env) {
   env->tick = 0;
-  env->terminals[0] = 0;
-  env->rewards[0] = 0.0f;
 
   int tiles = env->size * env->size;
   for (int i = 0; i < tiles; i++)

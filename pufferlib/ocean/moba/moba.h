@@ -1876,6 +1876,7 @@ void c_reset(MOBA* env) {
 }
 
 void c_step(MOBA* env) {
+    memset(env->terminals, 0, env->script_opponents ? NUM_PLAYERS/2 : NUM_PLAYERS);
     for (int pid = 0; pid < NUM_ENTITIES; pid++) {
         Entity* entity = &env->entities[pid];
         entity->target_pid = -1;
@@ -1951,6 +1952,7 @@ void c_step(MOBA* env) {
     }
 
     if (do_reset) {
+        memset(env->terminals, 1, env->script_opponents ? NUM_PLAYERS/2 : NUM_PLAYERS);
         env->should_reset = false;
         add_log(env, radiant_victory, dire_victory);
         c_reset(env);

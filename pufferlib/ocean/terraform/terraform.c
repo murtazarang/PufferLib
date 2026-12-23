@@ -6,6 +6,7 @@ void allocate(Terraform* env) {
     env->actions = (int*)calloc(3*env->num_agents, sizeof(int));
     env->rewards = (float*)calloc(env->num_agents, sizeof(float));
     env->terminals = (unsigned char*)calloc(env->num_agents, sizeof(unsigned char));
+    env->truncations = (unsigned char*)calloc(env->num_agents, sizeof(unsigned char));
     init(env);
 }
 
@@ -14,6 +15,7 @@ void free_allocated(Terraform* env) {
     free(env->actions);
     free(env->rewards);
     free(env->terminals);
+    free(env->truncations);
     free_initialized(env);
 }
 

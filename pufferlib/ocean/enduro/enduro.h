@@ -184,6 +184,7 @@ typedef struct Enduro {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     size_t obs_size;
     int num_envs;
     float width;
@@ -819,7 +820,6 @@ void reset_round(Enduro* env) {
     }
 
     // Reset rewards and logs
-    env->rewards[0] = 0.0f;
     env->tracking_episode_return = 0.0f;
     env->tracking_episode_length = 0.0f;
     env->tracking_score = 0.0f;
@@ -842,8 +842,6 @@ void reset_round(Enduro* env) {
 
     // Reset flags and transient states
     env->dayCompleted = 0;
-    env->terminals[0] = 0;
-    env->rewards[0] = 0.0f;
 }
 
 // Reset all init vars; only called once after init

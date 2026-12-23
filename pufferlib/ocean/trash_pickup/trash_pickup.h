@@ -54,6 +54,7 @@ typedef struct {
     int* actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
     Log log;
 
     int grid_size;
@@ -364,12 +365,14 @@ void allocate(CTrashPickupEnv* env) {
     env->actions = (int*)calloc(env->num_agents, sizeof(int));
     env->rewards = (float*)calloc(env->num_agents, sizeof(float));
     env->terminals = (unsigned char*)calloc(env->num_agents, sizeof(unsigned char));
+    env->truncations = (unsigned char*)calloc(env->num_agents, sizeof(unsigned char));
 }
 
 void c_step(CTrashPickupEnv* env) {
     // Reset reward for each agent
     memset(env->rewards, 0, sizeof(float) * env->num_agents);
     memset(env->terminals, 0, sizeof(unsigned char) * env->num_agents);
+    memset(env->truncations, 0, sizeof(unsigned char) * env->num_agents);
 
     for (int i = 0; i < env->num_agents; i++) {
         move_agent(env, i, env->actions[i]);
@@ -379,7 +382,7 @@ void c_step(CTrashPickupEnv* env) {
     env->current_step++;
     if (env->current_step >= env->max_steps || is_episode_over(env)) 
     {
-        memset(env->terminals, 1, sizeof(unsigned char) * env->num_agents);
+        memset(is_episode_over(env) ? env->terminals : env->truncations, 1, sizeof(unsigned char) * env->num_agents);
 
         Log log = {0};
 
@@ -412,6 +415,7 @@ void free_allocated(CTrashPickupEnv* env) {
     free(env->actions);
     free(env->rewards);
     free(env->terminals);
+    free(env->truncations);
     c_close(env);
 }
 

@@ -6,6 +6,7 @@ int main() {
   env.actions = (int *)calloc(1, sizeof(int));
   env.rewards = (float *)calloc(1, sizeof(float));
   env.terminals = (unsigned char *)calloc(1, sizeof(unsigned char));
+  env.truncations = (unsigned char *)calloc(1, sizeof(unsigned char));
 
   c_reset(&env);
   c_render(&env);
@@ -32,5 +33,6 @@ int main() {
   free(env.actions);
   free(env.rewards);
   free(env.terminals);
+  free(env.truncations);
   c_close(&env);
 }

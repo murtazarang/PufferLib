@@ -74,6 +74,7 @@ struct Freeway {
     int* human_actions;
     float* rewards;
     unsigned char* terminals;
+    unsigned char* truncations;
 
     FreewayPlayer ai_player; // Player-Related
     FreewayPlayer human_player; 
