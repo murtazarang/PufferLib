@@ -1,12 +1,11 @@
 from pdb import set_trace as T
-import gym
+import gymnasium
 import functools
 
 import pufferlib.emulation
 import pufferlib
 
-import bsuite
-from bsuite.utils import gym_wrapper
+from shimmy.utils.dm_env import dm_env_step2gym_step, dm_spec2gym_space
 
 def env_creator(name='bandit/0'):
     return functools.partial(make, name)
@@ -14,31 +13,24 @@ def env_creator(name='bandit/0'):
 def make(name='bandit/0', results_dir='experiments/bsuite', overwrite=True, buf=None, seed=0):
     '''BSuite environments'''
     bsuite = pufferlib.environments.try_import('bsuite')
-    from bsuite.utils import gym_wrapper
     env = bsuite.load_and_record_to_csv(name, results_dir, overwrite=overwrite)
-    env = gym_wrapper.GymFromDMEnv(env)
-    env = BSuiteStopper(env)
-    env = pufferlib.GymToGymnasium(env)
+    env = BSuite(env)
     env = pufferlib.emulation.GymnasiumPufferEnv(env, buf=buf)
     return env
 
-class BSuiteStopper:
+class BSuite(gymnasium.Env):
+    '''dm_env to Gymnasium: bsuite ships only an old-gym wrapper and Shimmy's
+    DmControlCompatibilityV0 accepts only dm_control environments'''
     def __init__(self, env):
         self.env = env
-        self.num_episodes = 0
+        self.observation_space = dm_spec2gym_space(env.observation_spec())
+        self.action_space = dm_spec2gym_space(env.action_spec())
 
-        self.step = self.env.step
-        self.render = self.env.render
-        self.close = self.env.close
-        self.observation_space = self.env.observation_space
-        self.action_space = self.env.action_space
+    def reset(self, seed=None, options=None):
+        return dm_env_step2gym_step(self.env.reset())[0], {}
 
-    def reset(self):
-        '''Forces the environment to stop after the
-        number of episodes required by bsuite'''
-        self.num_episodes += 1
+    def step(self, action):
+        return *dm_env_step2gym_step(self.env.step(action))[:4], {}
 
-        if self.num_episodes >= self.env.bsuite_num_episodes:
-            exit(0)
-
-        return self.env.reset()
+    def close(self):
+        self.env.close()
