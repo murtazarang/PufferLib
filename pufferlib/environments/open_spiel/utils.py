@@ -3,7 +3,6 @@ import numpy as np
 
 import gymnasium
 
-from pufferlib import namespace
 
 
 def init(self, 
@@ -13,7 +12,7 @@ def init(self,
     max_simulations
     ):
     #state.num_agents = state.env.num_players()
-    return namespace(self,
+    return self.__dict__.update(
         env=env,
         type=env.get_type(),
         n_rollouts=n_rollouts,
