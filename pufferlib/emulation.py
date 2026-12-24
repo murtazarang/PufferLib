@@ -401,7 +401,7 @@ class PettingZooPufferEnv:
         self.terminals[:] = False
         self.truncations[:] = False
         self.masks[:] = True
-        return self.dict_obs, info
+        return self.dict_obs, key_first(info, self.possible_agents)
 
     def step(self, actions):
         '''Step the environment and return (observations, rewards, dones, infos)'''
@@ -481,13 +481,18 @@ class PettingZooPufferEnv:
         rewards = pad_agent_data(rewards, self.possible_agents, 0)
         dones = pad_agent_data(dones, self.possible_agents, True) # You changed this from false to match api test... is this correct?
         truncateds = pad_agent_data(truncateds, self.possible_agents, False)
-        return self.dict_obs, rewards, dones, truncateds, infos
+        return self.dict_obs, rewards, dones, truncateds, key_first(infos, self.possible_agents)
 
     def render(self):
         return self.env.render()
 
     def close(self):
         return self.env.close()
+
+def key_first(infos, agents):
+    '''Turn per-agent infos into {key: tuple of one value per agent}. Use None where an agent has no key.'''
+    keys = dict.fromkeys(k for agent in agents for k in infos.get(agent, {}))
+    return {k: tuple(infos.get(agent, {}).get(k) for agent in agents) for k in keys}
 
 def pad_agent_data(data, agents, pad_value):
     return {agent: data[agent] if agent in data else pad_value
