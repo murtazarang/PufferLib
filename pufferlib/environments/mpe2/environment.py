@@ -17,7 +17,8 @@ BENCHMARK_FIELDS = {
     },
     'simple_adversary_v3': {
         'adversary': ('goal_distance_squared',),
-        'agent': ('dists',),
+        # One distance per landmark in world.landmarks order, then the goal distance
+        'agent': {'landmark_dists': slice(None, -1), 'goal_dist': -1},
     },
     'simple_crypto_v3': ('communication', 'goal_color'),
     'simple_speaker_listener_v4': ('reward',),
@@ -32,7 +33,10 @@ BENCHMARK_FIELDS = {
 
 
 class BenchmarkFields(BaseParallelWrapper):
-    '''Replace each agent's {'benchmark_data': value} info with one named key per field.'''
+    '''Replace each agent's {'benchmark_data': value} info with one named key per field.
+
+    A field tuple names the values in order. A field dict maps each name to an index or slice of value.
+    '''
 
     def __init__(self, env, fields):
         super().__init__(env)
@@ -47,7 +51,9 @@ class BenchmarkFields(BaseParallelWrapper):
             names = self.fields
             if isinstance(names, dict):
                 names = names[agent.rsplit('_', 1)[0]]
-            if len(names) == 1:
+            if isinstance(names, dict):
+                info.update({key: value[index] for key, index in names.items()})
+            elif len(names) == 1:
                 info[names[0]] = value
             else:
                 info.update(zip(names, value, strict=True))
