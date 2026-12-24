@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import pufferlib
+from pufferlib.emulation import key_first
 
 
 def _import_tribal_village_env():
@@ -50,4 +51,17 @@ def make(name='tribal_village', config=None, buf=None, **kwargs):
 
     # Create the environment
     env = TribalVillageEnv(config=config, buf=buf)
+
+    # The env returns {agent: {}} infos. Turn them key-first, so no keys gives {}.
+    env_reset, env_step = env.reset, env.step
+
+    def reset(seed=None, options=None):
+        observations, infos = env_reset(seed=seed, options=options)
+        return observations, key_first(infos, env.agents)
+
+    def step(actions):
+        *results, infos = env_step(actions)
+        return *results, key_first(infos, env.agents)
+
+    env.reset, env.step = reset, step
     return env
