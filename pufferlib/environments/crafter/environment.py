@@ -1,18 +1,13 @@
 from pdb import set_trace as T
 
-import gym
 import gymnasium
-import shimmy
 import functools
+import numpy as np
 
 import pufferlib
 import pufferlib.emulation
 import pufferlib.environments
 
-
-class TransposeObs(gym.Wrapper):
-    def observation(self, observation):
-        return observation.transpose(2, 0, 1)
 
 def env_creator(name='crafter'):
     return functools.partial(make, name)
@@ -22,23 +17,14 @@ def make(name, buf=None, seed=0):
     if name == 'crafter':
         name = 'CrafterReward-v1'
 
-    pufferlib.environments.try_import('crafter')
-    env = gym.make(name)
-    env.reset = pufferlib.silence_warnings(env.reset)
-    env = shimmy.GymV21CompatibilityV0(env=env)
-    env = RenderWrapper(env)
-    env = TransposeObs(env)
+    crafter = pufferlib.environments.try_import('crafter')
+    env = crafter.Env(reward=name == 'CrafterReward-v1', seed=seed)
+    # Without gym, crafter.Env has object as base class, so it has no close()
+    env.close = lambda: None
+    env = pufferlib.GymToGymnasium(env)
+    # Without gym, crafter gives its spaces as namedtuples. Give Gymnasium spaces.
+    env.observation_space = gymnasium.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+    env.action_space = gymnasium.spaces.Discrete(len(crafter.constants.actions))
+    env.render_mode = 'rgb_array'
     env = pufferlib.EpisodeStats(env)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
-
-class RenderWrapper(gym.Wrapper):
-    def __init__(self, env):
-        super().__init__(env)
-        self.env = env
-
-    @property
-    def render_mode(self):
-        return 'rgb_array'
-
-    def render(self, *args, **kwargs):
-        return self.env.unwrapped.env.unwrapped.render((256,256))
