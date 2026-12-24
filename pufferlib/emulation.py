@@ -137,6 +137,36 @@ def emulate_action_space(space):
     emulated_space = gymnasium.spaces.MultiDiscrete([e.n for e in leaves])
     return emulated_space, emulated_dtype
 
+def space_layout(space):
+    '''Return what sets the buffer layout of a space. Box bounds do not count.'''
+    if isinstance(space, pufferlib.spaces.Box):
+        return space.shape, space.dtype
+    return space
+
+def pad_box_spaces(spaces):
+    '''Return one flat Box that holds every Box in spaces. Pad short ones with zeros.'''
+    dtype = spaces[0].dtype
+    if any(s.dtype != dtype for s in spaces):
+        raise pufferlib.APIUsageError(f'Cannot pad Box spaces with different dtypes: {spaces}')
+
+    n = max(s.low.size for s in spaces)
+    low = np.minimum.reduce([np.pad(s.low.ravel(), (0, n - s.low.size)) for s in spaces])
+    high = np.maximum.reduce([np.pad(s.high.ravel(), (0, n - s.high.size)) for s in spaces])
+    return gymnasium.spaces.Box(low=low, high=high, dtype=dtype)
+
+def pad_action_spaces(spaces):
+    '''Return one action space for all agents and the number of actions each agent uses.
+
+    Discrete: Discrete(max n). Box: one flat Box of the largest size.
+    '''
+    if all(isinstance(s, pufferlib.spaces.Discrete) for s in spaces):
+        sizes = [int(s.n) for s in spaces]
+        return pufferlib.spaces.Discrete(max(sizes)), sizes
+    if all(isinstance(s, pufferlib.spaces.Box) for s in spaces):
+        return pad_box_spaces(spaces), [s.low.size for s in spaces]
+    raise pufferlib.APIUsageError(
+        f'Cannot pad action spaces that are not all Discrete or all Box: {spaces}')
+
 
 class GymnasiumPufferEnv(gymnasium.Env):
     def __init__(self, env=None, env_creator=None, env_args=[], env_kwargs={}, buf=None, seed=0):
@@ -260,6 +290,29 @@ class PettingZooPufferEnv:
             emulate_action_space(self.env_single_action_space))
         self.is_obs_emulated = self.single_observation_space is not self.env_single_observation_space
         self.is_atn_emulated = self.single_action_space is not self.env_single_action_space
+
+        # If the agents have different spaces, pad them into one shared space.
+        # If their action spaces differ, also add an action mask to each observation.
+        obs_spaces = [self.env.observation_space(a) for a in self.possible_agents]
+        atn_spaces = [self.env.action_space(a) for a in self.possible_agents]
+        self.is_obs_padded = any(space_layout(s) != space_layout(obs_spaces[0]) for s in obs_spaces)
+        self.is_atn_padded = any(space_layout(s) != space_layout(atn_spaces[0]) for s in atn_spaces)
+        self.box_action_spaces = {}
+        if self.is_obs_padded or self.is_atn_padded:
+            obs_space = pad_box_spaces([emulate_observation_space(s)[0] for s in obs_spaces])
+            if self.is_atn_padded:
+                self.single_action_space, sizes = pad_action_spaces(atn_spaces)
+                self.is_atn_emulated = False
+                self.action_masks = (np.arange(max(sizes)) < np.array(sizes)[:, None]).astype(np.int8)
+                obs_space = gymnasium.spaces.Dict({
+                    'action_mask': gymnasium.spaces.Box(0, 1, (max(sizes),), np.int8),
+                    'observation': obs_space,
+                })
+                if isinstance(self.single_action_space, pufferlib.spaces.Box):
+                    self.box_action_spaces = dict(zip(self.possible_agents, atn_spaces))
+            self.single_observation_space, self.obs_dtype = emulate_observation_space(obs_space)
+            self.is_obs_emulated = True
+
         self.emulated = dict(
             observation_dtype = self.single_observation_space.dtype,
             emulated_observation_dtype = self.obs_dtype,
@@ -268,7 +321,18 @@ class PettingZooPufferEnv:
         self.num_agents = len(self.possible_agents)
 
         pufferlib.set_buffers(self, buf)
-        if isinstance(self.env_single_observation_space, pufferlib.spaces.Box):
+        if self.is_obs_padded or self.is_atn_padded:
+            # Agent i writes its own flat observation into the front of row i
+            rows = self.observations
+            if self.is_atn_padded:
+                struct = self.observations.view(self.obs_dtype)[:, 0]
+                rows, self.obs_masks = struct['observation'], struct['action_mask']
+            self.obs_struct = []
+            for row, space in zip(rows, obs_spaces):
+                emulated, dtype = emulate_observation_space(space)
+                row = row[:emulated.low.size]
+                self.obs_struct.append(row.reshape(space.shape) if emulated is space else row.view(dtype))
+        elif isinstance(self.env_single_observation_space, pufferlib.spaces.Box):
             self.obs_struct = self.observations
         else:
             self.obs_struct = self.observations.view(self.obs_dtype)
@@ -330,6 +394,8 @@ class PettingZooPufferEnv:
                 emulate(self.obs_struct[i], ob)
             else:
                 self.observations[i] = ob
+            if self.is_atn_padded:
+                self.obs_masks[i] = self.action_masks[i]
 
         self.rewards[:] = 0
         self.terminals[:] = False
@@ -373,6 +439,10 @@ class PettingZooPufferEnv:
 
             if self.is_atn_emulated:
                 atn = nativize(atn, self.env_single_action_space, self.atn_dtype)
+            elif agent in self.box_action_spaces:
+                # Each agent uses the first values of a padded Box action
+                space = self.box_action_spaces[agent]
+                atn = atn[:space.low.size].reshape(space.shape)
 
             unpacked_actions[agent] = atn
 
@@ -399,6 +469,8 @@ class PettingZooPufferEnv:
                 emulate(self.obs_struct[i], ob)
             else:
                 self.observations[i] = ob
+            if self.is_atn_padded:
+                self.obs_masks[i] = self.action_masks[i]
 
             self.rewards[i] = rewards[agent]
             self.terminals[i] = dones[agent]
