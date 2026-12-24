@@ -72,8 +72,7 @@ def step(state, action):
     # Are we done?
     terminated = state.state.is_terminal()
     if terminated:
-        key = f'win_mcts_{state.bot.max_simulations}'
-        info[key] = int(reward==1)
+        info['win_mcts'] = int(reward==1)
 
     return obs[player], reward, terminated, False, info
 
