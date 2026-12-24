@@ -27,6 +27,9 @@ def make(name, render_mode='rgb_array', buf=None, seed=0):
     env = pufferlib.EpisodeStats(env)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
 
+# Agent.getObservation() order (slimevolleygym slimevolley.py:347-349)
+STATE_NAMES = ('x', 'y', 'vx', 'vy', 'bx', 'by', 'bvx', 'bvy', 'ox', 'oy', 'ovx', 'ovy')
+
 class SlimeVolleyMultiDiscrete(gym.Wrapper):
     def __init__(self, env):
         super().__init__(env)
@@ -38,6 +41,9 @@ class SlimeVolleyMultiDiscrete(gym.Wrapper):
 
     def step(self, action):
         obs, reward, done, info = self.env.step(action)
+        # Give each state entry its library name; reports flatten these to "state/x"
+        for key in ('state', 'otherState'):
+            info[key] = dict(zip(STATE_NAMES, info[key].tolist()))
         return obs.astype(np.float32), reward, done, info
 
 class SkipWrapper(gym.Wrapper):
