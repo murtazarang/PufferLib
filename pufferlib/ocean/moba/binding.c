@@ -115,6 +115,29 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     return 0;
 }
 
+// Sets key to a tuple with one value per player, in player order.
+// The library logs only player 0 (radiant support), so the other
+// players get None.
+static int assign_player_tuple(PyObject* dict, char* key, float value) {
+    PyObject* values = PyTuple_New(NUM_PLAYERS);
+    if (values == NULL) {
+        return 1;
+    }
+    PyObject* first = PyFloat_FromDouble(value);
+    if (first == NULL) {
+        Py_DECREF(values);
+        return 1;
+    }
+    PyTuple_SET_ITEM(values, 0, first);
+    for (int i = 1; i < NUM_PLAYERS; i++) {
+        Py_INCREF(Py_None);
+        PyTuple_SET_ITEM(values, i, Py_None);
+    }
+    int error = PyDict_SetItemString(dict, key, values) < 0;
+    Py_DECREF(values);
+    return error;
+}
+
 static int my_log(PyObject* dict, Log* log) {
     assign_to_dict(dict, "perf", log->perf);
     assign_to_dict(dict, "score", log->score);
@@ -127,24 +150,27 @@ static int my_log(PyObject* dict, Log* log) {
     assign_to_dict(dict, "radiant_towers_alive", log->radiant_towers_alive);
     assign_to_dict(dict, "dire_towers_alive", log->dire_towers_alive);
 
-    assign_to_dict(dict, "radiant_support_episode_return", log->radiant_support_episode_return);
-    assign_to_dict(dict, "radiant_support_reward_death", log->radiant_support_reward_death);
-    assign_to_dict(dict, "radiant_support_reward_xp", log->radiant_support_reward_xp);
-    assign_to_dict(dict, "radiant_support_reward_distance", log->radiant_support_reward_distance);
-    assign_to_dict(dict, "radiant_support_reward_tower", log->radiant_support_reward_tower);
-    assign_to_dict(dict, "radiant_support_level", log->radiant_support_level);
-    assign_to_dict(dict, "radiant_support_kills", log->radiant_support_kills);
-    assign_to_dict(dict, "radiant_support_deaths", log->radiant_support_deaths);
-    assign_to_dict(dict, "radiant_support_damage_dealt", log->radiant_support_damage_dealt);
-    assign_to_dict(dict, "radiant_support_damage_received", log->radiant_support_damage_received);
-    assign_to_dict(dict, "radiant_support_healing_dealt", log->radiant_support_healing_dealt);
-    assign_to_dict(dict, "radiant_support_healing_received", log->radiant_support_healing_received);
-    assign_to_dict(dict, "radiant_support_creeps_killed", log->radiant_support_creeps_killed);
-    assign_to_dict(dict, "radiant_support_neutrals_killed", log->radiant_support_neutrals_killed);
-    assign_to_dict(dict, "radiant_support_towers_killed", log->radiant_support_towers_killed);
-    assign_to_dict(dict, "radiant_support_usage_auto", log->radiant_support_usage_auto);
-    assign_to_dict(dict, "radiant_support_usage_q", log->radiant_support_usage_q);
-    assign_to_dict(dict, "radiant_support_usage_w", log->radiant_support_usage_w);
-    assign_to_dict(dict, "radiant_support_usage_e", log->radiant_support_usage_e);
+    // Per-player stats: one key per stat, one value per player.
+    if (assign_player_tuple(dict, "player_episode_return", log->radiant_support_episode_return)
+        || assign_player_tuple(dict, "reward_death", log->radiant_support_reward_death)
+        || assign_player_tuple(dict, "reward_xp", log->radiant_support_reward_xp)
+        || assign_player_tuple(dict, "reward_distance", log->radiant_support_reward_distance)
+        || assign_player_tuple(dict, "reward_tower", log->radiant_support_reward_tower)
+        || assign_player_tuple(dict, "level", log->radiant_support_level)
+        || assign_player_tuple(dict, "kills", log->radiant_support_kills)
+        || assign_player_tuple(dict, "deaths", log->radiant_support_deaths)
+        || assign_player_tuple(dict, "damage_dealt", log->radiant_support_damage_dealt)
+        || assign_player_tuple(dict, "damage_received", log->radiant_support_damage_received)
+        || assign_player_tuple(dict, "healing_dealt", log->radiant_support_healing_dealt)
+        || assign_player_tuple(dict, "healing_received", log->radiant_support_healing_received)
+        || assign_player_tuple(dict, "creeps_killed", log->radiant_support_creeps_killed)
+        || assign_player_tuple(dict, "neutrals_killed", log->radiant_support_neutrals_killed)
+        || assign_player_tuple(dict, "towers_killed", log->radiant_support_towers_killed)
+        || assign_player_tuple(dict, "usage_auto", log->radiant_support_usage_auto)
+        || assign_player_tuple(dict, "usage_q", log->radiant_support_usage_q)
+        || assign_player_tuple(dict, "usage_w", log->radiant_support_usage_w)
+        || assign_player_tuple(dict, "usage_e", log->radiant_support_usage_e)) {
+        return 1;
+    }
     return 0;
 }

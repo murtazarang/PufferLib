@@ -1029,6 +1029,7 @@ void addLog(iwEnv *e, Log *log) {
         e->log.stats[j].totalShotDistances += log->stats[j].totalShotDistances;
     }
 
+    e->log.numDrones += e->numDrones;
     e->log.n += 1.0f;
 }
 

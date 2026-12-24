@@ -338,6 +338,9 @@ typedef struct Log {
     float length;
     float ties;
     droneStats stats[_MAX_DRONES];
+    // sum of numDrones over logged episodes; vec_log divides it by n,
+    // so my_log sees the number of drones
+    float numDrones;
 
     float n;
 } Log;

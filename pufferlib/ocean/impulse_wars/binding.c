@@ -120,15 +120,41 @@ static int my_init(iwEnv *e, PyObject *args, PyObject *kwargs) {
 
 #define _LOG_BUF_SIZE 128
 
-char *droneLog(char *buf, const uint8_t droneIdx, const char *name) {
-    snprintf(buf, _LOG_BUF_SIZE, "drone_%d_%s", droneIdx, name);
-    return buf;
-}
-
 char *weaponLog(char *buf, const uint8_t droneIdx, const uint8_t weaponIdx, const char *name) {
     snprintf(buf, _LOG_BUF_SIZE, "drone_%d_%s_%s", droneIdx, weaponNames[weaponIdx], name);
     return buf;
 }
+
+// Sets key to a tuple with one value per drone slot 0..MAX_DRONES-1, in
+// order. The value is the droneStats float at offset; slots that are not
+// in the game (index >= numDrones) get None.
+static int droneTuple(PyObject *dict, const char *key, const Log *log, const uint8_t numDrones, const size_t offset) {
+    PyObject *values = PyTuple_New(MAX_DRONES);
+    if (values == NULL) {
+        return 1;
+    }
+    for (uint8_t i = 0; i < MAX_DRONES; i++) {
+        PyObject *value = Py_None;
+        if (i < numDrones) {
+            value = PyFloat_FromDouble(*(const float *)((const char *)&log->stats[i] + offset));
+            if (value == NULL) {
+                Py_DECREF(values);
+                return 1;
+            }
+        } else {
+            Py_INCREF(Py_None);
+        }
+        PyTuple_SET_ITEM(values, i, value);
+    }
+    const int error = PyDict_SetItemString(dict, key, values) < 0;
+    Py_DECREF(values);
+    return error;
+}
+
+#define droneStat(key, field)                                                        \
+    if (droneTuple(dict, key, log, numDrones, offsetof(droneStats, field)) != 0) {   \
+        return 1;                                                                    \
+    }
 
 static int my_log(PyObject *dict, Log *log) {
     assign_to_dict(dict, "episode_length", log->length);
@@ -137,41 +163,42 @@ static int my_log(PyObject *dict, Log *log) {
     assign_to_dict(dict, "perf", log->stats[0].wins);
     assign_to_dict(dict, "score", log->stats[0].wins);
 
-    char buf[_LOG_BUF_SIZE] = {0};
-    for (uint8_t i = 0; i < MAX_DRONES; i++) {
-        assign_to_dict(dict, droneLog(buf, i, "returns"), log->stats[i].returns);
-        assign_to_dict(dict, droneLog(buf, i, "distance_traveled"), log->stats[i].distanceTraveled);
-        assign_to_dict(dict, droneLog(buf, i, "abs_distance_traveled"), log->stats[i].absDistanceTraveled);
-        assign_to_dict(dict, droneLog(buf, i, "brake_time"), log->stats[i].brakeTime);
-        assign_to_dict(dict, droneLog(buf, i, "total_bursts"), log->stats[i].totalBursts);
-        assign_to_dict(dict, droneLog(buf, i, "bursts_hit"), log->stats[i].burstsHit);
-        assign_to_dict(dict, droneLog(buf, i, "energy_emptied"), log->stats[i].energyEmptied);
-        assign_to_dict(dict, droneLog(buf, i, "shields_broken"), log->stats[i].shieldsBroken);
-        assign_to_dict(dict, droneLog(buf, i, "own_shield_broken"), log->stats[i].ownShieldBroken);
-        assign_to_dict(dict, droneLog(buf, i, "self_kills"), log->stats[i].selfKills);
-        assign_to_dict(dict, droneLog(buf, i, "kills"), log->stats[i].kills);
-        assign_to_dict(dict, droneLog(buf, i, "unknown_kills"), log->stats[i].unknownKills);
-        assign_to_dict(dict, droneLog(buf, i, "wins"), log->stats[i].wins);
+    // log->numDrones is the mean number of drones over logged episodes
+    const uint8_t numDrones = (uint8_t)(log->numDrones + 0.5f);
 
-        // useful for debugging weapon balance, but really slows down
-        // sweeps due to adding a ton of extra logging data
-        //
-        // for (uint8_t j = 0; j < _NUM_WEAPONS; j++) {
-        //     assign_to_dict(dict, weaponLog(buf, i, j, "shots_fired"), log->stats[i].shotsFired[j]);
-        //     assign_to_dict(dict, weaponLog(buf, i, j, "shots_hit"), log->stats[i].shotsHit[j]);
-        //     assign_to_dict(dict, weaponLog(buf, i, j, "shots_taken"), log->stats[i].shotsTaken[j]);
-        //     assign_to_dict(dict, weaponLog(buf, i, j, "own_shots_taken"), log->stats[i].ownShotsTaken[j]);
-        //     assign_to_dict(dict, weaponLog(buf, i, j, "picked_up"), log->stats[i].weaponsPickedUp[j]);
-        //     assign_to_dict(dict, weaponLog(buf, i, j, "shot_distances"), log->stats[i].shotDistances[j]);
-        // }
+    // Per-drone stats: one key per stat, one value per drone.
+    droneStat("returns", returns);
+    droneStat("distance_traveled", distanceTraveled);
+    droneStat("abs_distance_traveled", absDistanceTraveled);
+    droneStat("brake_time", brakeTime);
+    droneStat("total_bursts", totalBursts);
+    droneStat("bursts_hit", burstsHit);
+    droneStat("energy_emptied", energyEmptied);
+    droneStat("shields_broken", shieldsBroken);
+    droneStat("own_shield_broken", ownShieldBroken);
+    droneStat("self_kills", selfKills);
+    droneStat("kills", kills);
+    droneStat("unknown_kills", unknownKills);
+    droneStat("wins", wins);
 
-        assign_to_dict(dict, droneLog(buf, i, "total_shots_fired"), log->stats[i].totalShotsFired);
-        assign_to_dict(dict, droneLog(buf, i, "total_shots_hit"), log->stats[i].totalShotsHit);
-        assign_to_dict(dict, droneLog(buf, i, "total_shots_taken"), log->stats[i].totalShotsTaken);
-        assign_to_dict(dict, droneLog(buf, i, "total_own_shots_taken"), log->stats[i].totalOwnShotsTaken);
-        assign_to_dict(dict, droneLog(buf, i, "total_picked_up"), log->stats[i].totalWeaponsPickedUp);
-        assign_to_dict(dict, droneLog(buf, i, "total_shot_distances"), log->stats[i].totalShotDistances);
-    }
+    // useful for debugging weapon balance, but really slows down
+    // sweeps due to adding a ton of extra logging data
+    //
+    // for (uint8_t j = 0; j < _NUM_WEAPONS; j++) {
+    //     assign_to_dict(dict, weaponLog(buf, i, j, "shots_fired"), log->stats[i].shotsFired[j]);
+    //     assign_to_dict(dict, weaponLog(buf, i, j, "shots_hit"), log->stats[i].shotsHit[j]);
+    //     assign_to_dict(dict, weaponLog(buf, i, j, "shots_taken"), log->stats[i].shotsTaken[j]);
+    //     assign_to_dict(dict, weaponLog(buf, i, j, "own_shots_taken"), log->stats[i].ownShotsTaken[j]);
+    //     assign_to_dict(dict, weaponLog(buf, i, j, "picked_up"), log->stats[i].weaponsPickedUp[j]);
+    //     assign_to_dict(dict, weaponLog(buf, i, j, "shot_distances"), log->stats[i].shotDistances[j]);
+    // }
+
+    droneStat("total_shots_fired", totalShotsFired);
+    droneStat("total_shots_hit", totalShotsHit);
+    droneStat("total_shots_taken", totalShotsTaken);
+    droneStat("total_own_shots_taken", totalOwnShotsTaken);
+    droneStat("total_picked_up", totalWeaponsPickedUp);
+    droneStat("total_shot_distances", totalShotDistances);
 
     return 0;
 }
