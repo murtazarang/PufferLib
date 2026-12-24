@@ -11,6 +11,22 @@ import pufferlib.emulation
 import pufferlib.environments
 
 
+class TendonNames(gymnasium.Wrapper):
+    '''Wrapper that names each entry of the tendon_length and
+    tendon_velocity infos with the MuJoCo model tendon names'''
+    def __init__(self, env):
+        super().__init__(env)
+        model = env.unwrapped.model
+        self.tendon_names = [model.tendon(i).name for i in range(model.ntendon)]
+
+    def step(self, action):
+        observation, reward, terminated, truncated, info = self.env.step(action)
+        for key in ('tendon_length', 'tendon_velocity'):
+            if key in info:
+                info[key] = dict(zip(self.tendon_names, info[key].tolist()))
+        return observation, reward, terminated, truncated, info
+
+
 def single_env_creator(env_name, capture_video, gamma,
         run_name=None, idx=None, obs_norm=True, pufferl=False, render_mode='rgb_array', buf=None, seed=0):
     if capture_video and idx == 0:
@@ -21,6 +37,7 @@ def single_env_creator(env_name, capture_video, gamma,
         env = gymnasium.make(env_name, render_mode=render_mode)
 
     env = pufferlib.ClipAction(env)  # NOTE: this changed actions space
+    env = TendonNames(env)
     env = pufferlib.EpisodeStats(env)
 
     if obs_norm:
