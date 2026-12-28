@@ -149,6 +149,7 @@ MAKE_FUNCTIONS = {
     'grid': 'Grid',
     'shared_pool': 'PyCPR',
     'impulse_wars': 'ImpulseWars',
+    'drive': 'Drive',
     'pacman': 'Pacman',
     'tmaze': 'TMaze',
     'checkers': 'Checkers',

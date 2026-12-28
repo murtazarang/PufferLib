@@ -9,7 +9,7 @@ In this spec, `reset(s)` on a vector env means `vecenv.async_reset(s)` and then 
 ## ADDED Requirements
 
 ### Requirement: One seed formula for every env
-The seed of an env SHALL be `1 + seed * total_envs + global_index`. `total_envs` is the number of envs of the whole `make` call. `global_index` counts the envs from 0 in lane order, and counts envs, not agents. Two envs of one call SHALL NOT have the same seed. The one exception is mani_skill, in its own requirement below (VM-S14, RA-C16, VM-FF6, VM-D69).
+The seed of an env SHALL be `1 + seed * total_envs + global_index`. `total_envs` is the number of envs of the whole `make` call. `global_index` counts the envs from 0 in lane order, and counts envs, not agents. Two envs of one call SHALL NOT have the same seed. The exceptions are mani_skill and drive, in their own requirements below (VM-S14, RA-C16, VM-FF6, VM-D69, OX-V17).
 
 #### Scenario: Seed 7 with 6 envs in every layout
 - **WHEN** a user calls `reset(seed=7)` on 6 envs
@@ -64,7 +64,7 @@ An env SHALL NOT take a random number or a seed from the clock, from the C libra
 - **THEN** the caller's global torch generator is in the same state as before the step (VM-D69)
 
 ### Requirement: The same seed gives the same rows
-After `reset(seed)`, the rows SHALL depend only on the seed, the global index of the env and the actions. The backend, the number of workers, the number of instances and the steps before the reset SHALL NOT change them. The only exceptions are the kinetix and mani_skill requirements of this spec (VM-S16, VM-D70).
+After `reset(seed)`, the rows SHALL depend only on the seed, the global index of the env and the actions. The backend, the number of workers, the number of instances and the steps before the reset SHALL NOT change them. The only exceptions are the kinetix, mani_skill and drive requirements of this spec (VM-S16, VM-D70, OX-V17).
 
 #### Scenario: Serial equals Multiprocessing
 - **WHEN** breakout runs 6 envs with seed 7 and equal actions, once with Serial and `num_workers=1`, and once with Multiprocessing and `num_workers=3`
@@ -159,6 +159,25 @@ mani_skill SHALL have one random generator per instance, not per lane, set from 
 #### Scenario: Another number of workers
 - **WHEN** the same total number of lanes runs with another `num_workers`, so that each instance has another number of lanes
 - **THEN** the rows are allowed to differ
+
+### Requirement: drive draws its maps from the seed of an agent slot
+drive SHALL have one random generator per agent slot, set from `1 + seed * total_agents + global_slot`, because the number of its envs depends on the maps. An env SHALL draw its map from the generator of its first slot, and SHALL skip a map that has no car to control (VM-S15, OX-V17).
+
+#### Scenario: Maps repeat
+- **WHEN** drive gets `reset(7)` in two builds, once with Serial and once with Multiprocessing, with equal actions over two episodes
+- **THEN** all rows are equal, also after the change of maps at the end of an episode
+- **AND** `reset(8)` gives other maps
+
+### Requirement: drive repeats for one number of agents per instance
+For the same seed, the same actions and the same `num_agents` per instance, the rows of drive SHALL be equal. Another `num_agents` per instance is allowed to change its rows, because it cuts the last map of an instance at another car (VM-S16, OX-V17).
+
+#### Scenario: Instances that end at a map border
+- **WHEN** every map has 5 cars, and drive runs with seed 7 as 1 instance of 30 agents and as 3 instances of 10 agents
+- **THEN** the rows are equal
+
+#### Scenario: Instance that cuts a map
+- **WHEN** the last map of an instance has 5 cars and only 2 agent slots are free
+- **THEN** the env controls 2 cars, and a run with a larger instance controls all 5, so their rows are allowed to differ
 
 ### Requirement: Drawing the screen uses no random number of the env
 The drawing code of an Ocean env SHALL NOT draw from the generator of the env (VM 5.1 "Seeds", VM 4.4).

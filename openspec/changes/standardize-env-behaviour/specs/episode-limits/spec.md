@@ -35,8 +35,8 @@ When an episode ends at a step limit and the task did not end, the row SHALL hav
 - **THEN** the row has `d = 1, t = 0`
 
 #### Scenario: Limits that came out as a terminal
-- **WHEN** crafter, minihack, minigrid, slimevolley (Gym), pokemon_red, pysquared, vizdoom, drone, craftax, kinetix, smac, cogames or microrts reaches its step limit and the task did not end
-- **THEN** the row has `t = 1, d = 0` (VM-D29, OX-V11, VM-D68)
+- **WHEN** crafter, minihack, minigrid, slimevolley (Gym), pokemon_red, pysquared, vizdoom, drive, drone, craftax, kinetix, smac, cogames or microrts reaches its step limit and the task did not end
+- **THEN** the row has `t = 1, d = 0` (VM-D29, OX-V11, OX-V16, VM-D68)
 
 #### Scenario: A drone crashes on the limit step
 - **WHEN** drone runs with `max_episode_steps=200`, one agent is alive after `e5_a199` and another agent crashes with `e5_a199`
@@ -84,7 +84,7 @@ Without the argument, an env with a settable limit SHALL stop at the real episod
 
 #### Scenario: Ocean defaults
 - **WHEN** an Ocean env is built without `max_episode_steps` and the task does not end
-- **THEN** the limit row comes after this number of agent steps: cartpole 200, tripletriad 30, asteroids 901, onestateworld 1000, shared_pool 1001, tower_climb 61, impulse_wars 900 in its limited mode, pacman 10000, tetris 10000, slimevolley 3001, drone 1023, terraform 8192, trash_pickup 300
+- **THEN** the limit row comes after this number of agent steps: cartpole 200, tripletriad 30, asteroids 901, onestateworld 1000, shared_pool 1001, tower_climb 61, impulse_wars 900 in its limited mode, pacman 10000, tetris 10000, slimevolley 3001, drive 90, drone 1023, terraform 8192, trash_pickup 300
 
 #### Scenario: Defaults of the emulated families in the casRL catalog
 - **WHEN** one of these envs is built without `max_episode_steps` and the task does not end

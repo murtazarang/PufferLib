@@ -178,7 +178,7 @@ No creator SHALL transform the values of `o`: no running statistics, no scale, n
 Every value of `o` SHALL be inside the observation space that the env declares (VM-S5).
 
 #### Scenario: Ocean envs that leave their space today
-- **WHEN** connect4, freeway, drone or template runs for any number of steps (`OX-V4`, `OX-V7`, `OX-V13`, `RA-D9`)
+- **WHEN** connect4, freeway, drive, drone or template runs for any number of steps (`OX-V4`, `OX-V7`, `OX-V13`, `OX-V18`, `RA-D9`)
 - **THEN** every `o` is inside the declared space
 - **AND** the opponent's pieces in connect4 are −1, and the declared low bound is −1
 
@@ -335,8 +335,8 @@ When the caller asks with `compute_final_obs=True`, `final_obs` on every end row
 - **WHEN** `e5_a3` ends an episode of craftax, kinetix, mani_skill, stable_retro, cogames, microrts or test, by a limit or by the task, and the simulator state is finite
 - **THEN** `final_obs` on row 4 is `e5_o4`
 
-#### Scenario: connect4, drone and freeway
-- **WHEN** `e5_a3` ends an episode of connect4, drone or freeway (`OX-V1`, `OX-V10`, VM-FF11)
+#### Scenario: connect4, drive, drone and freeway
+- **WHEN** `e5_a3` ends an episode of connect4, drive, drone or freeway (`OX-V1`, `OX-V10`, `OX-V15`, VM-FF11)
 - **THEN** `final_obs` on row 4 is `e5_o4`
 - **AND** the end of the freeway clock has `d = 1`, and its `final_obs` is the last observation of that game (VM-D53)
 

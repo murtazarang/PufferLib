@@ -156,6 +156,10 @@ wandb/
 raylib*/
 box2d*/
 
+# Drive map data
+drive_data/
+pufferlib/resources/drive/binaries/
+
 # Temp Impulse Wars files
 pufferlib/ocean/impulse_wars/*-debug/
 pufferlib/ocean/impulse_wars/*-release/

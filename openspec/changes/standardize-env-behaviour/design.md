@@ -90,7 +90,7 @@ Rejected:
 
 A row of it is valid only in the `recv()` whose `d` or `t` is set for that slot. Other rows keep old values, and nobody clears them. A clear would cost a write on each step.
 
-In a native env the order at each flag site is: compute the observation of the ended state, copy, reset, compute (D-Q10). Toy, cartpole: a copy before the first compute gives `e5_o3`, one step old, with no error. snake, nmmo3 and battle build observations once, after the respawn, so their step is restructured. 33 env headers need the copy (list in VM 5.1).
+In a native env the order at each flag site is: compute the observation of the ended state, copy, reset, compute (D-Q10). Toy, cartpole: a copy before the first compute gives `e5_o3`, one step old, with no error. snake, nmmo3 and battle build observations once, after the respawn, so their step is restructured. 34 env headers need the copy (the 33 of the list in VM 5.1, and drive).
 
 Why a buffer: the worker writes into shared memory before it sets its semaphore, as it does for `observations`. There is no pickling, and callers of `recv()` do not change.
 
@@ -214,6 +214,8 @@ Rejected:
 - Keep `rand()` and write a note that rows differ between backends.
 - mani_skill: one reset per lane, the library's seeded partial reset, or `enhanced_determinism` (it repeats the start of lane 0).
 
+drive has one generator per agent slot, `1 + s * num_agents + slot`, because the number of its envs depends on the maps that they draw. An env draws its map from the generator of its first slot. All envs of an instance end together, so the instance draws new maps only on an end row (user NX-4 B).
+
 ### 11. kinetix on the GPU is the one exception to "same seed, same rows" (VM-D70)
 
 Jax2D adds contact impulses with a float scatter, and the GPU adds them in a free order (read). The two XLA determinism options repair this, but a step with 2048 lanes then takes 100 ms and not 30 ms (ran). The user chose speed. The library's authors set no such option either. `JAX_PLATFORMS=cpu` gives bit-equal rows (ran). craftax repeats on the GPU without options (ran).
@@ -273,12 +275,11 @@ connect4, drone and freeway, and the families craftax, kinetix, mani_skill, smac
 | Env | Reason |
 |---|---|
 | `ocean/tactical` | it does not import, and its step applies no action. To finish it is the design of a new game |
-| `ocean/drive` | the user's decision; its map files are not in the repo |
 | gvgai | its Java server draws each level seed itself and takes none from Python |
 | metta, minerl, gpudrive | they need `numpy<2`, or interfaces that no longer exist |
 | links_awaken, trade_sim | their packages are not public |
 
-The class `Drive` in `O/torch.py`, the `.ini` files, `resources/drive/` and the extras go too. Rejected: gvgai as an exception to the seed rule; overrides of the libraries' version limits; private sources.
+The `.ini` files and the extras go too. `ocean/drive` was deleted first (VM-D54) and is back since 2026-12-28 (user NX-4 B, tasks group 7c). Rejected: gvgai as an exception to the seed rule; overrides of the libraries' version limits; private sources.
 
 ### 17. Fork bugs that change values join the same change (D-Q12, VM-D9, VM-D43, VM-D46, VM-D49, VM-D53)
 
@@ -293,7 +294,7 @@ Each driver builds its env through `pufferlib.vector.make` and runs two times: `
 - A native env runs with 3 workers as a list of 3 creators.
 - kinetix is compared with `JAX_PLATFORMS=cpu`. mani_skill is compared with the same instances and lanes in both runs.
 - dm_lab runs one process per backend, because a second build in one process hung in the audit (ran, cause unknown).
-- A `final_obs` driver runs for each of the 33 headers, because a copy at a wrong site gives a wrong value with no error.
+- A `final_obs` driver runs for each of the 34 headers, because a copy at a wrong site gives a wrong value with no error.
 
 The existing tests get repairs only: six files are repaired and seven are deleted, because their tested code is gone. Rejected: new tests; an import repair of `tests/test_extensions.py`.
 

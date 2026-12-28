@@ -49,7 +49,9 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
   - `async_reset()` has the default `seed=None` on both backends. Source: VM-S17, `RA-C17`, and the user's words of 2026-12-28 about `async_reset()`.
   - The fork defaults of trash_pickup (300) and terraform (8192) stay. Source: VM-S12; VM-D40 leaves the terraform numbers of the fork as they are.
   - The `.ini` files that name a renamed or deleted argument follow it: `trash_pickup.ini`, `terraform.ini`, `tribal_village.ini` and `whisker_racer.ini`. Their values stay. Source: D-N3, VM-D30, `RA-C6`.
-- **Removals.** **BREAKING**: `ocean/tactical`, `ocean/drive` and the families gvgai, metta, minerl, links_awaken, gpudrive and trade_sim, with their install extras. The fork test files whose tested code is gone are deleted; six others are repaired so they run (VM-FF15).
+- **`ocean/drive` stays, with the standard (user NX-4 B, 2026-12-28).** **BREAKING**: an episode has 90 rows, not 91, and ends with `t = 1`; the maps come from the seed; the space is `-inf..inf`. The argument is `max_episode_steps`, default 90. A crash or a goal ends no episode, as before.
+  - The fork holds no map data, also not the old `map_942.bin`. `ocean/drive/dataset.py`, from PufferLib 4.0, builds 1000 map files from the HuggingFace dataset `daphne-cornelisse/pufferdrive_womd_train_1000` (one download of 471 MB). The build raises `FileNotFoundError` if the maps are missing.
+- **Removals.** **BREAKING**: `ocean/tactical` and the families gvgai, metta, minerl, links_awaken, gpudrive and trade_sim, with their install extras. The fork test files whose tested code is gone are deleted; six others are repaired so they run (VM-FF15).
 
 ## Capabilities
 

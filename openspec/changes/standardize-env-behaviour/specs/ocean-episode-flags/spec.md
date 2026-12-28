@@ -64,6 +64,15 @@ An episode end caused by a step or time limit that is not part of the task SHALL
 - **WHEN** a drone agent is alive at its `max_episode_steps` (constructor argument, default 1023)
 - **THEN** that row has `truncations = True` and `terminals = False` for that agent (OX-V11)
 
+#### Scenario: drive step limit
+- **WHEN** a drive episode reaches its `max_episode_steps` (constructor argument, default 90)
+- **THEN** that row has `truncations = True` and `terminals = False` for every agent, also for an agent that crashes or reaches its goal on that step (OX-V15, OX-V16)
+- **AND** a crash or a goal on another row changes only the reward, with no flag
+
+#### Scenario: drive changes its maps
+- **WHEN** drive is built with `resample_frequency=100` and `max_episode_steps=90`
+- **THEN** the new maps start on row 180, the first end row after 100 steps, and only rows 90 and 180 have a flag (OX-V16)
+
 ### Requirement: The end row keeps the final reward
 The reset inside a step SHALL NOT change the reward of that step, and a reset row SHALL NOT repeat a reward from an earlier step.
 

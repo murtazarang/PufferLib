@@ -148,7 +148,7 @@ Do the first task of each family first: it makes the env build. Drivers run in `
 
 ## 6. Removals and install extras
 
-- [x] 6.1 Delete `O/tactical/` and `config/ocean/tactical.ini` (VM-D52, with `OX-V19`), and `O/drive/`, the class `Drive` (`O/torch.py:746-828`), `config/ocean/drive.ini` and `resources/drive/` (VM-D54, with `OX-V15`, `OX-V16`, `OX-V17`, `OX-V18`). Delete their entries in `O/environment.py:144,153`. Verification: `import pufferlib.ocean.environment` works, and one catalog env builds with both backends.
+- [x] 6.1 Delete `O/tactical/` and `config/ocean/tactical.ini` (VM-D52, with `OX-V19`), and `O/drive/`, the class `Drive` (`O/torch.py:746-828`), `config/ocean/drive.ini` and `resources/drive/` (VM-D54, with `OX-V15`, `OX-V16`, `OX-V17`, `OX-V18`). Delete their entries in `O/environment.py:144,153`. Group 7c brings drive back. Verification: `import pufferlib.ocean.environment` works, and one catalog env builds with both backends.
 - [x] 6.2 Delete `E/gvgai/` and `config/gvgai.ini` (VM-D62). Verification: the grep of 6.4.
 - [x] 6.3 Delete `E/metta/`, `E/minerl/`, `E/links_awaken/`, `E/gpudrive/`, `E/trade_sim/`, the `.ini` files of metta, minerl, gpudrive and trade_sim, and the extras `metta` and `minerl` in `pyproject.toml:113-122,142-148` (VM-D63). The cogames creator keeps its import of `mettagrid`. Verification: the grep of 6.4.
 - [x] 6.4 Grep the fork for the eight deleted names, without `openspec/`. The result holds no use of a deleted env. `mettagrid` and the URLs of `metta-ai` are not such a use.
@@ -198,11 +198,22 @@ Only logs, builds or helpers change:
 - [x] 7b.22 `setup.py`: `NO_OCEAN=1` works.
 - [x] 7b.23 `tests/`: the grid part of `test_performance.py` runs `profile_puffer`, and its env names have the prefix `puffer_`; `test_record_emulation.py` has no `breakpoint()`.
 
+## 7c. ocean/drive restored (user NX-4 B, 2026-12-28)
+
+The user chose option B of NX-4: drive comes back and meets the standard. tactical stays deleted. This replaces VM-D54 for drive. Source of the files: commit `50334841`; source of `dataset.py`: PufferLib 4.0.
+
+- [x] 7c.1 Restore `O/drive/`, `config/ocean/drive.ini`, `resources/drive/` (weights and car models), the class `Drive` in `O/torch.py` and the entry in `O/environment.py`. `map_942.bin` stays out, because the fork commits no map data; `.gitignore` names the two map folders. `drive.c` uses `map_000.bin`. Verification: `build_c` passes with 40 extensions; `drive.c` compiles; `Drive` gives logits of 7 and 13 for a batch of 1024.
+- [x] 7c.2 `O/drive/drive.h`: apply the last action, compute, copy `final_obs`, write `t = 1`, log, reset (`OX-V15`, `OX-V16`); argument `max_episode_steps`, default 90; above 90 a recorded car holds its last sample; set `collided_with_indices` before it is read. Verification, both backends, 3 instances of 40 agents: rows 90 and 180 have `t = 1, d = 0, m = 1` for all agents and no other row has a flag; `final_obs` and `r` of row 90 equal those of a twin with limit 150; the same for a limit on a goal step and on a crash step; another last action changes `final_obs`.
+- [x] 7c.3 `O/drive/binding.c`, `drive.py`: one generator per agent slot, no clock and no global NumPy; `reset(seed)` draws the maps again (`OX-V17`); new maps only on an end row at or after `resample_frequency` steps, with no own flag (`OX-V16`). The defaults of `resample_frequency` follow the 90 steps: 90 in `drive.py`, 900 in `drive.ini`. Verification, 200 steps with two changes of maps: `reset(7)` two times, two builds, and both backends give equal rows; `reset(8)` differs; `reset()` goes on with the generators; 1 × 6 and 3 × 2 envs are equal with maps of 5 cars each.
+- [x] 7c.4 `O/drive/drive.py`: the space is `-inf..inf` (`OX-V18`), because the distance to the goal has no bound and recorded speeds and road pieces pass 1. Verification: `o` and `final_obs` are finite and inside the space; the run had values from -1.49 to 2.0.
+- [x] 7c.5 Logs: read before the envs are freed, at a change of maps and at a reset (`OX-V18`). Verification, both backends, 6 pairs of `report_interval` 1 to 1000 and `resample_frequency` 0 to 100: `n` equals the number of ended episodes, `episode_length` is the limit, and the sum of `episode_return` equals the sum of `r`.
+- [x] 7c.6 Port `O/drive/dataset.py`, without `tqdm`, and set `num_maps = 1000` in `drive.ini`. Verification: 471 MB of download give 1000 of 1000 maps (220 MB) in 26 s; `num_maps=1001` raises `FileNotFoundError`. The data was deleted after the checks.
+
 ## 8. Integration
 
 Run these after groups 1 to 7. Reuse the drivers of the tasks. Append the printed end rows of each env below, under "Verification record", and then delete the drivers.
 
-- [x] 8.1 Run the full C build: `python setup.py build_c --inplace --force`. Verify that all 39 Ocean extensions build, and that no extension of drive or tactical is left.
+- [x] 8.1 Run the full C build: `python setup.py build_c --inplace --force`. Verify that all 39 Ocean extensions build (40 with drive, after 7c), and that no extension of tactical is left.
 - [x] 8.2 Run every Ocean env through `pufferlib.vector.make` with both backends in `.venvs/default/cuda`: the 39 C envs, pysquared, and the Python envs of 3.34. Verify the row check on every end path (VM-S1 to VM-S10), the limit step of each env of tables 6.4 and 6.6 (VM-S11 to VM-S13), and the seed check (VM-S14 to VM-S17). `final_observations` is checked for all 33 headers of the list "Env headers of VM-FF11".
 - [x] 8.3 Run every emulated module of table 6.2 with both backends, in its own venv: atari, box2d, bsuite, butterfly, crafter, dm_control, dm_lab, magent, minigrid, minihack, mpe2, mujoco, nethack, open_spiel, pokemon_red, procgen, slimevolley, tribal_village and vizdoom; classic_control and classic_control_continuous in `default`. Verify the row check, the limit step and the seed check. dm_lab gets one process per backend. The procgen venv has Python 3.13.
 - [x] 8.4 Run every G3 family with both backends, in its own venv: craftax, kinetix, mani_skill, smac, stable_retro, cogames, nmmo, griddly and microrts; test in `default`. Verify as in 8.3. Compare kinetix with `JAX_PLATFORMS=cpu` (VM-D70), and mani_skill with equal instances and lanes (VM-D69).
