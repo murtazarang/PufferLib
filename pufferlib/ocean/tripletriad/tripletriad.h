@@ -19,7 +19,6 @@
 #define PLACE_CARD_8 12
 #define PLACE_CARD_9 13
 #define TICK_RATE 1.0f/60.0f
-#define NUM_OBS 114
 
 const Color PUFF_RED = (Color){187, 0, 0, 255};
 const Color PUFF_CYAN = (Color){0, 187, 187, 255};
@@ -527,7 +526,7 @@ void c_step(CTripleTriad* env) {
         env->perf = (env->score[0] > env->score[1]) ? 1.0 : 0.0;
         add_log(env);
         if (env->final_observations) {
-            memcpy(env->final_observations, env->observations, NUM_OBS*sizeof(float));
+            memcpy(env->final_observations, env->observations, 114*sizeof(float));
         }
         c_reset(env);
     }

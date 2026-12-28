@@ -1,6 +1,7 @@
 from pdb import set_trace as T
 import gymnasium
 import functools
+import numpy as np
 
 import pufferlib.emulation
 import pufferlib
@@ -27,6 +28,11 @@ class BSuite(gymnasium.Env):
         self.action_space = dm_spec2gym_space(env.action_spec())
 
     def reset(self, seed=None, options=None):
+        env = self.env
+        while seed is not None and env is not None:
+            env._rng = np.random.RandomState(seed)
+            env = getattr(env, '_env', None)
+
         return dm_env_step2gym_step(self.env.reset())[0], {}
 
     def step(self, action):

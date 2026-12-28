@@ -24,7 +24,6 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->num_agents = unpack(kwargs, "max_agents");
     int num_maps = unpack(kwargs, "num_maps");
 
-    // A few maps have no car to control
     while(env->active_agent_count == 0){
         if(env->entities != NULL){
             c_close(env);

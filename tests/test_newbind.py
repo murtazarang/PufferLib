@@ -12,11 +12,12 @@ atn = np.zeros((N), dtype=np.int32)
 rew = np.zeros((N), dtype=np.float32)
 term = np.zeros((N), dtype=np.uint8)
 trunc = np.zeros((N), dtype=np.uint8)
+mask = np.ones((N), dtype=np.uint8)
 
 def make_envs():
     env_ptrs = []
     for i in range(N):
-        ptr = squared_bind.env_init(obs[i].ravel(), atn[i:i+1], rew[i:i+1], term[i:i+1], trunc[i:i+1], size=11)
+        ptr = squared_bind.env_init(obs[i].ravel(), atn[i:i+1], rew[i:i+1], term[i:i+1], trunc[i:i+1], mask[i:i+1], None, i, size=11)
         env_ptrs.append(ptr)
 
     return env_ptrs
@@ -24,7 +25,7 @@ def make_envs():
 def time_loop():
     env_ptrs = make_envs()
     for ptr in env_ptrs:
-        squared_bind.env_reset(ptr)
+        squared_bind.env_reset(ptr, None)
 
     start = time.time()
     atn[:] = np.random.randint(0, 5, (N))
@@ -38,8 +39,8 @@ def time_loop():
 
 def time_vec():
     env_ptrs = make_envs()
-    vec_ptr = squared_bind.init_vec(obs, atn, rew, term, trunc, N, size=11)
-    squared_bind.vec_reset(vec_ptr)
+    vec_ptr = squared_bind.vec_init(obs, atn, rew, term, trunc, mask, None, N, 0, size=11)
+    squared_bind.vec_reset(vec_ptr, 0)
     start = time.time()
     atn[:] = np.random.randint(0, 5, (N))
 
@@ -56,7 +57,7 @@ def time_vec():
 def test_loop():
     env_ptrs = make_envs()
     for ptr in env_ptrs:
-        squared_bind.env_reset(ptr)
+        squared_bind.env_reset(ptr, None)
 
     while True:
         atn[:] = np.random.randint(0, 5, (N))
@@ -69,8 +70,8 @@ def test_loop():
         squared_bind.env_close(ptr)
 
 def test_vec():
-    vec_ptr = squared_bind.init_vec(obs, atn, rew, term, trunc, N, size=11)
-    squared_bind.vec_reset(vec_ptr)
+    vec_ptr = squared_bind.vec_init(obs, atn, rew, term, trunc, mask, None, N, 0, size=11)
+    squared_bind.vec_reset(vec_ptr, 0)
     while True:
         atn[:] = np.random.randint(0, 5, (N))
         squared_bind.vec_step(vec_ptr)
@@ -79,27 +80,27 @@ def test_vec():
     squared_bind.vec_close(vec_ptr)
 
 def test_env_binding():
-    ptr = squared_bind.env_init(obs[0], atn[0:1], rew[0:1], term[0:1], trunc[0:1], size=11)
-    squared_bind.env_reset(ptr)
+    ptr = squared_bind.env_init(obs[0], atn[0:1], rew[0:1], term[0:1], trunc[0:1], mask[0:1], None, 0, size=11)
+    squared_bind.env_reset(ptr, 0)
     squared_bind.env_step(ptr)
     squared_bind.env_close(ptr)
 
 def test_vectorize_binding():
-    ptr = squared_bind.env_init(obs[0], atn[0:1], rew[0:1], term[0:1], trunc[0:1], size=11)
+    ptr = squared_bind.env_init(obs[0], atn[0:1], rew[0:1], term[0:1], trunc[0:1], mask[0:1], None, 0, size=11)
     vec_ptr = squared_bind.vectorize(ptr)
-    squared_bind.vec_reset(vec_ptr)
+    squared_bind.vec_reset(vec_ptr, 0)
     squared_bind.vec_step(vec_ptr)
     squared_bind.vec_close(vec_ptr)
 
 def test_vec_binding():
-    vec_ptr = squared_bind.init_vec(obs, atn, rew, term, trunc, N, size=11)
-    squared_bind.vec_reset(vec_ptr)
+    vec_ptr = squared_bind.vec_init(obs, atn, rew, term, trunc, mask, None, N, 0, size=11)
+    squared_bind.vec_reset(vec_ptr, 0)
     squared_bind.vec_step(vec_ptr)
     squared_bind.vec_close(vec_ptr)
 
 def test_log():
-    vec_ptr = squared_bind.init_vec(obs, atn, rew, term, trunc, N, size=11)
-    squared_bind.vec_reset(vec_ptr)
+    vec_ptr = squared_bind.vec_init(obs, atn, rew, term, trunc, mask, None, N, 0, size=11)
+    squared_bind.vec_reset(vec_ptr, 0)
     for i in range(1000):
         squared_bind.vec_step(vec_ptr)
 
@@ -116,8 +117,9 @@ def test_pong():
     rew = np.zeros((N), dtype=np.float32)
     term = np.zeros((N), dtype=np.uint8)
     trunc = np.zeros((N), dtype=np.uint8)
+    mask = np.ones((N), dtype=np.uint8)
 
-    ptr = pong_bind.init_vec(obs, atn, rew, term, trunc, N,
+    ptr = pong_bind.vec_init(obs, atn, rew, term, trunc, mask, None, N, 0,
         width=500, height=640, paddle_width=20, paddle_height=70,
         ball_width=32, ball_height=32, paddle_speed=8,
         ball_initial_speed_x=10, ball_initial_speed_y=1,
@@ -125,7 +127,7 @@ def test_pong():
         max_score=21, frameskip=1, continuous=False
     )
 
-    pong_bind.vec_reset(ptr)
+    pong_bind.vec_reset(ptr, 0)
     while True:
         pong_bind.vec_step(ptr)
         pong_bind.vec_render(ptr, 0)
@@ -139,8 +141,9 @@ def test_pong_single():
     rew = np.zeros((1,), dtype=np.float32)
     term = np.zeros((1,), dtype=np.uint8)
     trunc = np.zeros((1,), dtype=np.uint8)
+    mask = np.ones((1,), dtype=np.uint8)
 
-    ptr = pong_bind.env_init(obs, atn, rew, term, trunc,
+    ptr = pong_bind.env_init(obs, atn, rew, term, trunc, mask, None, 0,
         width=500, height=640, paddle_width=20, paddle_height=70,
         ball_width=32, ball_height=32, paddle_speed=8,
         ball_initial_speed_x=10, ball_initial_speed_y=1,
@@ -148,7 +151,7 @@ def test_pong_single():
         max_score=21, frameskip=1, continuous=False
     )
 
-    pong_bind.env_reset(ptr)
+    pong_bind.env_reset(ptr, 0)
     while True:
         pong_bind.env_step(ptr)
         pong_bind.env_render(ptr)

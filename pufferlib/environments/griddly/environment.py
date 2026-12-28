@@ -15,7 +15,6 @@ ALIASES = {
 def env_creator(name='spiders'):
     return functools.partial(make, name)
 
-# TODO: fix griddly
 def make(name, buf=None, seed=0, max_episode_steps=None):
     '''Griddly creation function
 

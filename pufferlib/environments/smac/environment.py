@@ -9,10 +9,7 @@ def env_creator(name='8m'):
     return functools.partial(make, name)
 
 def make(name, max_episode_steps=None, buf=None, seed=0):
-    '''Starcraft Multiagent Challenge creation function
-
-    Support for SMAC is WIP because environments do not function without
-    an action-masked baseline policy.'''
+    '''Starcraft Multiagent Challenge creation function'''
     pufferlib.environments.try_import('smac')
     from smac.env.pettingzoo.StarCraft2PZEnv import parallel_env
 

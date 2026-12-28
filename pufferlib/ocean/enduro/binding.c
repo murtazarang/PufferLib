@@ -4,11 +4,6 @@
 #include "../env_binding.h"
 
 static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
-    env->width = unpack(kwargs, "width");
-    env->height = unpack(kwargs, "height");
-    env->car_width = unpack(kwargs, "car_width");
-    env->car_height = unpack(kwargs, "car_height");
-    env->max_enemies = unpack(kwargs, "max_enemies");
     env->continuous = unpack(kwargs, "continuous");
 
     return 0;

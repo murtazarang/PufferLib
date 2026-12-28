@@ -59,7 +59,6 @@ def make(name, num_envs=1, num_levels=0, start_level=0,
             done = not truncated
             lib.tick = 0
         else:
-            # EpisodeStats sums infos: keep only the seeds of the end step
             del info['level_seed'], info['prev_level_seed']
 
         return obs, reward, done, truncated, info

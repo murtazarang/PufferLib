@@ -127,6 +127,16 @@ void c_reset(Pong* env) {
     compute_observations(env);
 }
 
+void end_game(Pong* env) {
+    env->terminals[0] = 1;
+    compute_observations(env);
+    if (env->final_observations) {
+        memcpy(env->final_observations, env->observations, 8*sizeof(float));
+    }
+    add_log(env);
+    c_reset(env);
+}
+
 void c_step(Pong* env) {
     env->tick += 1;
     env->rewards[0] = 0;
@@ -183,13 +193,7 @@ void c_step(Pong* env) {
                 env->rewards[0] = 1; // agent wins
                 env->episode_return += env->rewards[0];
                 if (env->score_r == env->max_score) {
-                    env->terminals[0] = 1;
-                    compute_observations(env);
-                    if (env->final_observations) {
-                        memcpy(env->final_observations, env->observations, 8*sizeof(float));
-                    }
-                    add_log(env);
-                    c_reset(env);
+                    end_game(env);
                     return;
                 } else {
                     reset_round(env);
@@ -220,13 +224,7 @@ void c_step(Pong* env) {
                 env->rewards[0] = -1.0;
                 env->episode_return += env->rewards[0];
                 if (env->score_l == env->max_score) {
-                    env->terminals[0] = 1;
-                    compute_observations(env);
-                    if (env->final_observations) {
-                        memcpy(env->final_observations, env->observations, 8*sizeof(float));
-                    }
-                    add_log(env);
-                    c_reset(env);
+                    end_game(env);
                     return;
                 } else {
                     reset_round(env);

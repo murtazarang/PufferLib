@@ -1329,6 +1329,16 @@ void c_step(Enduro* env) {
         env->dayCompleted = true;
     }
 
+    // Reward each step after a car is passed until a collision occurs. 
+    // Then, no rewards per step until next car is passed.
+    if (env->car_passed_no_crash_active) {
+        env->rewards[0] += env->step_rew_car_passed_no_crash;
+    }
+
+    env->rewards[0] += env->crashed_penalty;
+    env->tracking_crashed_penalty += env->crashed_penalty;
+    env->tracking_step_rew_car_passed_no_crash += env->step_rew_car_passed_no_crash;
+
     // Handle day transition when background cycles back to 0
     if (env->currentDayTimeIndex == 0 && env->previousDayTimeIndex == 15) {
         // Background cycled back to 0
@@ -1355,15 +1365,6 @@ void c_step(Enduro* env) {
         }
     }
 
-    // Reward each step after a car is passed until a collision occurs. 
-    // Then, no rewards per step until next car is passed.
-    if (env->car_passed_no_crash_active) {
-        env->rewards[0] += env->step_rew_car_passed_no_crash;
-    }
-
-    env->rewards[0] += env->crashed_penalty;
-    env->tracking_crashed_penalty += env->crashed_penalty;
-    env->tracking_step_rew_car_passed_no_crash += env->step_rew_car_passed_no_crash;
     env->tracking_reward += env->rewards[0];
     env->tracking_episode_return += env->rewards[0];
     env->tick++;

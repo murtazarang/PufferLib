@@ -8,8 +8,6 @@ from gymnasium.spaces import Box, Discrete, Dict, Tuple
 from pufferlib import spaces
 from pettingzoo.utils.env import ParallelEnv
 
-import pufferlib
-
 
 HIGH = 100
 LOW = 0

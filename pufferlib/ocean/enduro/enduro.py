@@ -6,12 +6,11 @@ from pufferlib.ocean.enduro import binding
 
 class Enduro(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None,
-                 width=152, height=210, car_width=16, car_height=11,
-                 max_enemies=10, frameskip=1, continuous=False,
+                 frameskip=1, continuous=False,
                  log_interval=128, buf=None, seed=0):
         
         self.single_observation_space = gymnasium.spaces.Box(
-            low=-1, high=1.5, shape=(8 + (5 * max_enemies) + 9 + 1,), dtype=np.float32
+            low=-1, high=1.5, shape=(8 + (5 * 10) + 9 + 1,), dtype=np.float32
         )
         # Example: 9 discrete actions
         self.single_action_space = gymnasium.spaces.Discrete(9)
@@ -28,8 +27,6 @@ class Enduro(pufferlib.PufferEnv):
             self.observations, self.actions, self.rewards,
             self.terminals, self.truncations, self.masks, self.final_observations,
             num_envs, seed,
-            width=width, height=height, car_width=car_width,
-            car_height=car_height, max_enemies=max_enemies,
             frameskip=frameskip, continuous=continuous
         )
 

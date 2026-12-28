@@ -635,7 +635,8 @@ int compare_agent_obs(const void* a, const void* b) {
 }
 
 void compute_observations(Battle* env) {
-    AgentObs agent_obs[env->num_agents];
+    AgentObs agent_obs[env->num_agents + AGENT_OBS];
+    memset(agent_obs, 0, sizeof(agent_obs));
 
     int obs_idx = 0;
     for (int a=0; a<env->num_agents/2; a++) {

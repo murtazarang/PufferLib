@@ -12,7 +12,7 @@ MAP_OBS_N = 11*11*4
 PLAYER_OBS_N = 26
 
 class Moba(pufferlib.PufferEnv):
-    def __init__(self, num_envs=4, vision_range=5, agent_speed=1.0,
+    def __init__(self, num_envs=4, agent_speed=1.0,
             discretize=True, reward_death=-1.0, reward_xp=0.006,
             reward_distance=0.05, reward_tower=3.0, report_interval=32,
             script_opponents=True, render_mode='human', buf=None, seed=0):
@@ -40,7 +40,7 @@ class Moba(pufferlib.PufferEnv):
                 self.masks[i*players:(i+1)*players],
                 None if self.final_observations is None else self.final_observations[i*players:(i+1)*players],
                 1 + seed*num_envs + i,
-                vision_range=vision_range,
+                vision_range=5,
                 agent_speed=agent_speed,
                 discretize=discretize,
                 reward_death=reward_death,

@@ -466,7 +466,6 @@ void c_step(Asteroids *env) {
   }
 
   env->episode_return += env->rewards[0];
-  // env->rewards[0] = env->score;
   compute_observations(env);
   if (env->terminals[0] == 1 || env->tick >= env->max_episode_steps * env->frameskip) {
     env->truncations[0] = !env->terminals[0];

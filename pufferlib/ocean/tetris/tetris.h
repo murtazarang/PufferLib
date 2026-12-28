@@ -442,12 +442,12 @@ void c_reset(Tetris *env) {
 
 	restore_grid(env);
 	// This acts as a learning curriculum, exposing agents to garbage lines later
-	add_garbage_lines(env, env->n_init_garbage, 9);
+	add_garbage_lines(env, env->n_init_garbage, env->n_cols - 1);
 
 	// Noise obs effectively jitters the action.
 	// The agents will eventually learn to ignore these.
 	for (int i = 0; i < env->n_noise_obs; i++) {
-		env->observations[234 + i] = 1;
+		env->observations[env->n_cols * env->n_rows + NUM_FLOAT_OBS + NUM_TETROMINOES * (NUM_PREVIEW + 2) + i] = 1;
 	}
 
 	initialize_deck(env);

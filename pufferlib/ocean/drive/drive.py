@@ -46,7 +46,6 @@ class Drive(pufferlib.PufferEnv):
         self.make_envs(seed)
 
     def make_envs(self, seed=None):
-        # One generator per agent slot. An env draws its map from that of its first slot
         if seed is not None:
             self.rng = (1 + seed*self.num_agents + np.arange(self.num_agents)).astype(np.uint32)
 

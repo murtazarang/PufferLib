@@ -92,25 +92,14 @@ void c_step(Squared* env) {
 
     int oob = env->r < 0 || env->c < 0 || env->r >= env->size || env->c >= env->size;
     int pos = env->r*env->size + env->c;
-    if (oob || (env->tick > 3*env->size && env->observations[pos] != TARGET)) {
-        env->terminals[0] = oob;
-        env->truncations[0] = !oob;
-        env->rewards[0] = -1.0;
+    int hit = !oob && env->observations[pos] == TARGET;
+    if (oob || hit || env->tick > 3*env->size) {
+        env->terminals[0] = oob || hit;
+        env->truncations[0] = !env->terminals[0];
+        env->rewards[0] = hit ? 1.0 : -1.0;
         if (!oob) {
             env->observations[pos] = AGENT;
         }
-        if (env->final_observations) {
-            memcpy(env->final_observations, env->observations, env->size*env->size*sizeof(unsigned char));
-        }
-        add_log(env);
-        c_reset(env);
-        return;
-    }
-
-    if (env->observations[pos] == TARGET) {
-        env->terminals[0] = 1;
-        env->rewards[0] = 1.0;
-        env->observations[pos] = AGENT;
         if (env->final_observations) {
             memcpy(env->final_observations, env->observations, env->size*env->size*sizeof(unsigned char));
         }

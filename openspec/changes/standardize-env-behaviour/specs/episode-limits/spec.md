@@ -65,7 +65,8 @@ An env with a settable step limit SHALL take the creator argument `max_episode_s
 
 #### Scenario: Frames
 - **WHEN** Breakout with frameskip 4 is built with `max_episode_steps=27000`
-- **THEN** the env ends the episode at 108000 frames, after 27000 agent steps
+- **THEN** the env ends the episode after 27000 agent steps, and the frames that its reset plays do not count
+- **AND** the one exception is double_dunk with `repeat_action_probability > 0`, whose limit can be some steps off, because its reset plays a random number of frames
 
 #### Scenario: Seconds
 - **WHEN** dm_control walker, with a control step of 0.025 s, is built with `max_episode_steps=1000`
@@ -96,7 +97,7 @@ Without the argument, an env with a settable limit SHALL stop at the real episod
 - **WHEN** minigrid LavaGapS7 is built without `max_episode_steps` and the task does not end
 - **THEN** no row has a flag at step 100, and the row at step 196 has `t = 1`
 
-#### Scenario: Defaults of the emulated families outside the casRL catalog
+#### Scenario: Defaults of the emulated families that the casRL catalog did not have
 - **WHEN** one of these envs is built without `max_episode_steps`
 - **THEN** its limit is: craftax 100000 (Craftax Classic 10000), kinetix 256, mani_skill 50 (PegInsertionSide 100), smac the number of the map (`8m` 120), cogames 1000, nmmo 1024, microrts 2000, griddly no limit (VM 6.6)
 

@@ -15,7 +15,7 @@ class NMMO3(pufferlib.PufferEnv):
             num_players=1024, num_enemies=2048, num_resources=2048,
             num_weapons=1024, num_gems=512, tiers=5, levels=40,
             teleportitis_prob=0.001, enemy_respawn_ticks=2,
-            item_respawn_ticks=100, x_window=7, y_window=5,
+            item_respawn_ticks=100,
             reward_combat_level=1.0, reward_prof_level=1.0,
             reward_item_level=0.5, reward_market=0.01,
             reward_death=-1.0, log_interval=128, buf=None, seed=0):
@@ -64,8 +64,6 @@ class NMMO3(pufferlib.PufferEnv):
         assert isinstance(teleportitis_prob, list)
         assert isinstance(enemy_respawn_ticks, list)
         assert isinstance(item_respawn_ticks, list)
-        assert isinstance(x_window, int)
-        assert isinstance(y_window, int)
 
         assert len(width) == num_envs
         assert len(height) == num_envs
@@ -173,8 +171,8 @@ class NMMO3(pufferlib.PufferEnv):
                 teleportitis_prob=teleportitis_prob[i],
                 enemy_respawn_ticks=enemy_respawn_ticks[i],
                 item_respawn_ticks=item_respawn_ticks[i],
-                x_window=x_window,
-                y_window=y_window,
+                x_window=7,
+                y_window=5,
                 reward_combat_level=reward_combat_level,
                 reward_prof_level=reward_prof_level,
                 reward_item_level=reward_item_level,

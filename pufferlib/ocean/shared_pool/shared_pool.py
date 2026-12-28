@@ -7,10 +7,7 @@ from pufferlib.ocean.shared_pool import binding
 class PyCPR(pufferlib.PufferEnv):
     def __init__(self, 
                 num_envs=1,
-                widths=[32],
-                heights=[32], 
                 num_agents=[8],  
-                vision=3, 
                 reward_food=1.0, 
                 interactive_food_reward=5.0,
                 reward_move=-0.01,
@@ -21,11 +18,9 @@ class PyCPR(pufferlib.PufferEnv):
                 buf=None,
                 seed=0,
             ):
-        widths = num_envs*widths
-        heights = num_envs*heights 
         num_agents = num_envs*num_agents 
 
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=255, shape=((2*vision+1)*(2*vision+1),), dtype=np.uint8)
+        self.single_observation_space = gymnasium.spaces.Box(low=0, high=255, shape=(7*7,), dtype=np.uint8)
         self.single_action_space = gymnasium.spaces.Discrete(5)
         self.render_mode = render_mode
         self.num_agents = sum(num_agents)
@@ -46,10 +41,10 @@ class PyCPR(pufferlib.PufferEnv):
                 self.masks[i*n:(i+1)*n],
                 None if self.final_observations is None else self.final_observations[i*n:(i+1)*n],
                 1 + seed*num_envs + i,
-                width=widths[i],
-                height=heights[i],
+                width=32,
+                height=32,
                 num_agents=num_agents[i],
-                vision=vision,
+                vision=3,
                 reward_food=reward_food,
                 interactive_food_reward=interactive_food_reward,
                 reward_move=reward_move,

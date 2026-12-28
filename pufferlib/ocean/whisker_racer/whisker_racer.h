@@ -241,6 +241,19 @@ void reset_round(WhiskerRacer* env) {
     env->v = env->maxv;
 }
 
+void GenerateRandomTrack(WhiskerRacer* env);
+
+void c_reset(WhiskerRacer* env) {
+    if (env->track.total_points == 0) {
+        GenerateRandomTrack(env);
+        env->texture_initialized = 0;
+    }
+    env->score = 0;
+    reset_round(env);
+    env->tick = 0;
+    compute_observations(env);
+}
+
 // Line segment intersection helper function
 // Returns 1 if intersection found, 0 otherwise
 // If intersection found, stores the parameter t in *t_out (0 <= t <= 1 along the whisker ray)
@@ -711,17 +724,6 @@ void GenerateRandomTrack(WhiskerRacer* env) {
     GenerateTrackCenterline(env);
     GenerateTrackEdges(env);
     GenerateCurbs(env);
-}
-
-void c_reset(WhiskerRacer* env) {
-    if (env->track.total_points == 0) {
-        GenerateRandomTrack(env);
-        env->texture_initialized = 0;
-    }
-    env->score = 0;
-    reset_round(env);
-    env->tick = 0;
-    compute_observations(env);
 }
 
 void TopDownTexture(WhiskerRacer* env, RenderTexture2D* mode7RenderTexture, Vector2* center_points) {

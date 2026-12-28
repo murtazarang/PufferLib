@@ -53,7 +53,7 @@ These tasks use toy envs. The Gymnasium toy has `obs = 10·episode + step`, a re
 
 ## 3. `env_binding.h` and the Ocean envs
 
-Do 3.1 and 3.2 together: no Ocean env compiles between them. 3.1 and 3.2 come before 3.3 to 3.32: the mask rules of 3.15, 3.19 and 3.27 and every `final_obs` copy need the two buffers. `O/drive` and `O/tactical` get no fields; group 6 deletes them. Each later task edits one env once, for all its rows.
+Do 3.1 and 3.2 together: no Ocean env compiles between them. 3.1 and 3.2 come before 3.3 to 3.32: the mask rules of 3.15, 3.19 and 3.27 and every `final_obs` copy need the two buffers. `O/tactical` gets no fields; group 6 deletes it. drive follows in 7c. Each later task edits one env once, for all its rows.
 
 Rules for every env of this group:
 - **`final_obs` (VM-FF11, D-Q10, VM-S10).** At each site that sets a flag, compute the observation of the ended state, copy it, then reset, and compute the first observation of the next episode. Skip the copy if the buffer pointer is null. Driver: `final_observations` equals the observation of the same state in a step that does not reset.
@@ -101,7 +101,7 @@ Rules for every env of this group:
 
 The creator takes `max_episode_steps` in agent steps and converts it to the unit of its env (D-Q2, D-N1, VM-S11, VM-S12). Every driver of this group shows: the row at step `N` has `t = 1, d = 0` and meets the row check; a real end before `N` has `d = 1, t = 0`; with the default, the limit is the number in the task; the seed check holds. Where the creator has `EpisodeStats`, one report comes on each end row. Every driver runs with both backends in the venv of the family.
 
-- [x] 4.1 atari, `E/atari/environment.py`: `max_num_frames_per_episode = N × frameskip`; `None` stays `None` (VM-D38). Driver, Breakout: `N = 20` gives `t = 1` on row 20; `None` runs to a real end; `N = 27000` with frameskip 4 passes 108000 to `AtariEnv`.
+- [x] 4.1 atari, `E/atari/environment.py`: `max_num_frames_per_episode = N × frameskip` plus the reset frames (`env.ale.getEpisodeFrameNumber()`), then `env.load_game()`; `None` stays `None` (VM-D38). Driver, Breakout: `N = 20` gives `t = 1` on row 20; `None` runs to a real end; `N = 27000` with frameskip 4 ends after 27000 agent steps. The limit is ALE's own, counting the reset frames (7b.42).
 - [x] 4.2 box2d, `E/box2d/environment.py`: pass `N` to `gymnasium.make`, default 1000. Driver: `N = 20`.
 - [x] 4.3 classic_control, `E/classic_control/environment.py:28,30,37`: pass `N` (CartPole-v0 200, CartPole-v1 500, MountainCar-v0 200); delete the two clips to −1 … 1 (VM-FF21, VM-S4, VM-S5); delete `MountainCarWrapper` (`RA-D6`). Driver, `N = 20`: `o` and `r` of CartPole and MountainCar equal those of a bare `gymnasium.make` env; MountainCar has `r = -1` on every step before the goal.
 - [x] 4.4 classic_control_continuous, `E/classic_control_continuous/environment.py:25`: pass `N`, default 999; keep the +100 goal reward (VM-D9a part 2). Driver, `N = 20`; a run to the goal has the env's own reward with the +100 on the goal row, with `d = 1`.
@@ -126,7 +126,7 @@ The creator takes `max_episode_steps` in agent steps and converts it to the unit
 
 ## 5. The G3 families
 
-Do the first task of each family first: it makes the env build. Drivers run in `.venvs/<family>/cuda` with both backends. No library is patched. These families get no casRL config (VM-I10). The rows come from the B14 audit (VM-D65, VM-D68).
+Do the first task of each family first: it makes the env build. Drivers run in `.venvs/<family>/cuda` with both backends. No library is patched. The rows come from the B14 audit (VM-D65, VM-D68).
 
 - [x] 5.1 craftax, build and buffers: `emulation.py:553-595` (`GymnaxPufferEnv`), `E/craftax/environment.py:6-13`. Convert Craftax's own space classes without `gymnax` (`CX-B1`); delete `jax.dlpack.to_dlpack` (`CX-B3`); take `buf` and `seed`, and `reset(seed=None)` (`CX-B4`, `CX-B8`); copy to the host and write into the given buffers (`CX-B5`); set `XLA_PYTHON_CLIENT_PREALLOCATE=false` before the import of JAX if the user did not set it (`CX-N1`). Driver: `make` builds with 3 workers on one GPU, and `reset()` gives an `e0_o0` that is not all zeros.
 - [x] 5.2 craftax, rows: build with `auto_reset=False` and use the jitted step of VM 5.2 (`CX-V1`, `CX-V2`); one key per lane, `PRNGKey(env_seed)`, split at each step and made again by `reset(seed)` (`CX-V3`, `CX-V4`, `CX-V5`); argument `max_episode_steps`, default 100000 and 10000 for Classic (`CX-V7`); sums per lane, reported only on an end row (`CX-V8`). Driver, limit 20: row 20 has `t = 1, d = 0`, and `final_obs` is the last frame; seeds 7 and 8 differ; `e6` and `e7` of `b1` are two worlds; two GPU runs with seed 7 are bit equal; each episode is reported once.
@@ -200,6 +200,30 @@ Only logs, builds or helpers change:
 - [x] 7b.24 mujoco: the reset report names the tendons too, as the step report does (humanoid and humanoidstandup).
 - [x] 7b.25 procgen: `level_seed` and `prev_level_seed` are the values of the end step, not sums over the episode.
 - [x] 7b.26 freeway: `episode_length` is logged, in agent steps.
+- [x] 7b.27 mani_skill: the log key `return` is now `episode_return`, because `return` is a Python keyword.
+
+Fixes of the branch review (`BranchReviewCore.md`, `BranchReviewOcean.md`, `BranchReviewFamilies.md`, `FinalScope.md`):
+
+- [x] 7b.28 nethack and minihack: `fix_moon_phase=True`, so rows do not depend on the date (VM-S16); the extras need `nle==1.3.0` and `minihack==1.0.2`, with `setuptools<82` for minihack.
+- [x] 7b.29 `vector.py`, `Multiprocessing.close`: read an unread info only from a living worker. Verification: a worker is killed while it sends an info of 5 MB; `close()` returns after 0.02 s with 0 workers left, and the script ends (before: `EOFError`, 2 workers left, no end).
+- [x] 7b.30 `vector.py`, `make`: `Serial` with a `batch_size` seeds its envs with the `num_envs` of the whole call. Verification, `num_envs=6, batch_size=3`, seed 7: the first rows of cartpole (Ocean and Gymnasium) equal the first batch of Multiprocessing (before: not equal); rows without `batch_size` do not change.
+- [x] 7b.31 `vector.py`: delete `Serial._avg_infos`, which computed means and dropped them. Verification: rows and infos of cartpole, snake, breakout and CartPole-v0 are unchanged on both backends; an info with a list of strings no longer raises.
+- [x] 7b.32 Repair `tests/test_env_binding.py` and `tests/test_newbind.py`: the present arguments of `env_init`, `vec_init`, `env_reset` and `vec_reset`; `init_vec` is now `vec_init`. Verification: both scripts exit 0, and each function of `test_newbind.py` runs (the endless loops cut to 50 steps, without drawing).
+- [x] 7b.33 tetris: `c_reset` leaves one filled cell per garbage line on every board width and writes the noise cells at the end of the row, so boards other than 20 x 10 write inside their buffer. Verification: default rows are unchanged; 12 x 8 and 24 x 6 are clean under the address sanitizer, and Serial equals Multiprocessing.
+- [x] 7b.34 enduro: the end row of a failed day holds the step reward and `crashed_penalty` too. Verification: `o`, `d` and `final_obs` are unchanged; `r` differs on 5 of 18 end rows only, by at most 0.01.
+- [x] 7b.35 Delete constructor arguments that have only one legal value or no effect: enduro `max_enemies`, `width`, `height`, `car_width`, `car_height`; shared_pool `widths`, `heights`, `vision` (also in its `.ini`); nmmo3 `x_window`, `y_window`; grid and moba `vision_range`. Verification: default rows are unchanged.
+- [x] 7b.36 terraform: `map_size` above 66 raises `ValueError`, because the row holds 36 quadrants. Verification: 32 and 66 run, 67 raises.
+- [x] 7b.37 battle: with fewer than 16 units (`num_agents` < 8) the unused unit cells of `o` are 0. Verification: `num_agents` 1 to 16 are clean under the address sanitizer; rows with 16 agents are unchanged.
+- [x] 7b.38 drive: `dataset.py` stops at a bad JSON file, and its unused `unique_map_id` is deleted. Verification: 3 synthetic maps give the same files as before; a cut JSON raises.
+- [x] 7b.39 impulse_wars: the sweep section is `reward_enemy_kill`, the name of the constructor argument. Verification: all env and sweep keys of its `.ini` are constructor arguments.
+- [x] 7b.40 shared_pool: `shared_pool.c` compiles. Verification: built with gcc, not run.
+- [x] 7b.41 Less code, same rows: pong `end_game`, squared with one end block, whisker_racer `c_reset` at its old place, tripletriad without `NUM_OBS`, asteroids without a dead line. Verification: `o`, `r`, `d`, `t`, `m`, `final_obs` and logs are unchanged.
+- [x] 7b.42 atari: the limit counts agent steps. The limit is ALE's own, counting the reset frames: `max_num_frames_per_episode` is `N × frameskip` plus the frames that ALE's reset plays. The creator sets it after the build and calls `load_game()` again, because ALE reads it only then; `None` sets nothing. Verification, both backends, the 16 games whose reset plays frames, pong and breakout: `t = 1` on rows 200 and 400 (limit 200, frameskip 1), 50 and 100 (limit 50, frameskip 4), and 5, 10 and 15 (limit 5, frameskip 1), so double_dunk does not hang. Before, the first limit row for 200 was 66 in name_this_game, 162 in lost_luggage and 187 in double_dunk. Up to the first limit row, the rows and `final_obs` equal those of a twin without a limit; rows with `None` are unchanged. Named limit: double_dunk with `repeat_action_probability > 0`.
+- [x] 7b.43 minihack: a goal on the limit step keeps its reward. NLE's own limit test is off on the env instance, and the wrapper reads the limit. Verification, both backends, `MiniHack-Room-5x5-v0`: a goal on the limit step gives `r = 1, d = 1, t = 0` (was `r = 0`), as in a twin with limit 1500; KeyRoom, River and LavaCross with limit 20 give the same rows as before.
+- [x] 7b.44 bsuite: `reset(seed)` seeds every wrapper level of the env. Verification, both backends, 12 ids: two resets with one seed give equal rows (9 ids did not before); the rows of bandit, deep_sea and discounting_chain are unchanged.
+- [x] 7b.45 mani_skill: `reset()` keeps the ended episodes that are not reported yet (VM-S21, which wins over `MS-M11`). Verification, both backends, 3 × 4 lanes, limit 10, a reset after 12 steps: 48 of 48 ended episodes are reported (was 36); rows are unchanged.
+- [x] 7b.46 Config names that the creators accept: `starcraft.ini` `8m`; `butterfly.ini` `cooperative_pong_v6 knights_archers_zombies_v11`; `dm_control.ini` `walker`; `dm_lab.ini` `seekavoid_arena_01`. Verification: the names of butterfly, dm_control and dm_lab build and step on both backends; `8m` was not run here.
+- [x] 7b.47 Creators: delete an unused import (test), a comment (procgen) and wrong texts (griddly, smac).
 
 ## 7c. ocean/drive restored (user NX-4 B, 2026-12-28)
 
@@ -228,7 +252,7 @@ Run these after groups 1 to 7. Reuse the drivers of the tasks. Append the printe
 
 ## Not in this change
 
-casRL does these in its own OpenSpec change: the instances per config (VM-D45, `RA-D1`), the check on `num_envs` (VM-D47), the terraform default of 1000 (VM-D40), the two `final_obs` facts and the check at build (VM-D51.1), `DataScheduler.close()` (VM-D75), and the catalog configs. The venvs of the new families exist already (VM-D64).
+casRL does these in its own OpenSpec change: the instances per config (VM-D45, `RA-D1`), the check on `num_envs` (VM-D47), the terraform default of 1000 (VM-D40), the two `final_obs` facts and the check at build (VM-D51.1), `DataScheduler.close()` (VM-D75), and the catalog configs, also for the families and Ocean envs that casRL lacks (user NX-5). The venvs of the new families exist already (VM-D64).
 
 ## Workflow follow-up
 
@@ -251,5 +275,7 @@ Full reports with the printed end rows: `~/github/Coordination-At-Scale-RL/agent
 | 8.7 | No change to `pufferl.py`; the `Ray` class is unchanged; no step counter in `emulation.py` or `vector.py`; no dataset statistics in mujoco; no new test file; no library patch. |
 | 8.8 | Six repaired test files import; `test_api.py` and the Serial and Multiprocessing parts of `test.py` run to the end (Ray parts excluded). |
 | 8.9 | `openspec validate standardize-env-behaviour --strict` passes. |
+
+drive: 40 extensions and 34 headers, see 7c; follow-ups 7b.24 to 7b.27 on `69e4e7b6`; the fixes of the branch review are 7b.28 and later.
 
 Fixes after the recheck (`77ed5182`), each run on both backends: nmmo3 full map gives 0 padding rows with `d = 1` (was 148 of 42731 deaths), and rows on the default map are bit-equal; moba pays all XP (68957 of 68957, was 66088); asteroids pays every kill (5737 of 5737, was 5651); 2-D `MultiDiscrete` and `MultiBinary` observations emulate, and other spaces give rows equal to before.

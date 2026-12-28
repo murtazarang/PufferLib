@@ -7,13 +7,12 @@ import pufferlib
 from pufferlib.ocean.grid import binding
 
 class Grid(pufferlib.PufferEnv):
-    def __init__(self, render_mode='raylib', vision_range=5,
+    def __init__(self, render_mode='raylib',
             num_envs=4096, num_maps=1000, map_size=-1, max_size=9,
             report_interval=128, buf=None, seed=0):
         assert map_size <= max_size
-        self.obs_size = 2*vision_range + 1
         self.single_observation_space = gymnasium.spaces.Box(low=0, high=255,
-            shape=(self.obs_size*self.obs_size,), dtype=np.uint8)
+            shape=(11*11,), dtype=np.uint8)
         self.single_action_space = gymnasium.spaces.Discrete(5)
         self.render_mode = render_mode
         self.num_agents = num_envs

@@ -72,7 +72,6 @@ class ManiPufferEnv(pufferlib.PufferEnv):
 
         self.observations[:] = torch.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0).cpu()
         self.returns[:] = 0
-        self.logs = defaultdict(float)
         self.tick = 0
         return self.observations, []
 

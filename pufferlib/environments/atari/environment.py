@@ -33,9 +33,12 @@ def make(name, obs_type='grayscale', frameskip=4,
     env = AtariEnv(name, obs_type=obs_type, frameskip=frameskip,
         repeat_action_probability=repeat_action_probability,
         full_action_space=full_action_space,
-        max_num_frames_per_episode=None if max_episode_steps is None
-            else max_episode_steps*frameskip,
         render_mode=ale_render_mode)
+
+    if max_episode_steps is not None:
+        env.ale.setInt('max_num_frames_per_episode',
+            max_episode_steps*frameskip + env.ale.getEpisodeFrameNumber())
+        env.load_game()
 
     action_set = env._action_set
                     

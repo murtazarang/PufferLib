@@ -115,24 +115,6 @@ class Serial:
         self.initialized = False
         self.flag = RESET
 
-    def _avg_infos(self):
-        infos = {}
-        for e in self.infos:
-            for k, v in pufferlib.unroll_nested_dict(e):
-                if k not in infos:
-                    infos[k] = []
-
-                if isinstance(v, list):
-                    infos[k].append(np.mean(v))
-                else:
-                    infos[k].append(v)
-
-        for k in list(infos.keys()):
-            try:
-                infos[k] = np.mean(infos[k])
-            except:
-                del infos[k]
-
     def async_reset(self, seed=None):
         if self.flag == RESET and seed is None:
             seed = 0
@@ -152,7 +134,6 @@ class Serial:
                 infos.append(info)
 
         self.infos = infos
-        self._avg_infos()
 
     def send(self, actions):
         actions = send_precheck(self, actions)
@@ -176,8 +157,6 @@ class Serial:
                     self.infos.append(i)
 
             ptr = end
-
-        self._avg_infos()
 
     def notify(self):
         for env in self.envs:
@@ -552,7 +531,7 @@ class Multiprocessing:
         running = list(range(self.num_workers))
         while running and time.time() < deadline:
             for i in running.copy():
-                if sems[i] == INFO:
+                if sems[i] == INFO and self.processes[i].is_alive():
                     self.recv_pipes[i].recv()
                 if sems[i] >= MAIN:
                     sems[i] = CLOSE
@@ -773,10 +752,6 @@ def make(env_creator_or_creators, env_args=None, env_kwargs=None, backend=Puffer
         if not isinstance(env_kwargs[i], dict):
             raise pufferlib.APIUsageError('env_kwargs must be a list of dictionaries')
 
-    # Keeps batch size consistent when debugging with Serial backend
-    if backend is Serial and 'batch_size' in kwargs:
-        num_envs = kwargs['batch_size']
-
     # TODO: Check num workers is not greater than num envs. This results in
     # different Serial vs Multiprocessing behavior
 
@@ -784,6 +759,11 @@ def make(env_creator_or_creators, env_args=None, env_kwargs=None, backend=Puffer
     for k in kwargs:
         if k not in ['num_workers', 'batch_size', 'zero_copy', 'overwork', 'backend', 'compute_final_obs']:
             raise pufferlib.APIUsageError(f'Invalid argument: {k}')
+
+    # Keeps batch size consistent when debugging with Serial backend
+    if backend is Serial and 'batch_size' in kwargs:
+        kwargs['instances'] = num_envs
+        num_envs = kwargs['batch_size']
 
     # TODO: First step action space check
     

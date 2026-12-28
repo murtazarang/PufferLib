@@ -12,6 +12,9 @@ kwargs = dict(
     brick_height=12,
     brick_rows=6,
     brick_cols=18,
+    initial_ball_speed=256,
+    max_ball_speed=448,
+    paddle_speed=620,
     continuous=False,
 )
 
@@ -25,6 +28,8 @@ def test_env_binding():
         reference.rewards,
         reference.terminals,
         reference.truncations,
+        reference.masks,
+        reference.final_observations,
         0,
         **kwargs
     )
@@ -40,18 +45,8 @@ def test_env_binding():
         reference.rewards,
         reference.terminals,
         reference.truncations,
-        reference.num_agents,
-        0,
-        **kwargs
-    )
-
-    # Correct vec usage
-    c_envs = breakout.binding.vec_init(
-        reference.observations,
-        reference.actions,
-        reference.rewards,
-        reference.terminals,
-        reference.truncations,
+        reference.masks,
+        reference.final_observations,
         reference.num_agents,
         0,
         **kwargs
@@ -73,7 +68,8 @@ def test_env_binding():
             reference.rewards,
             reference.terminals,
             reference.truncations,
-            reference.num_agents,
+            reference.masks,
+            reference.final_observations,
             0,
         )
         raise Exception('init missing kwarg. Should have thrown TypeError')
@@ -93,6 +89,8 @@ def test_env_binding():
             reference.rewards,
             reference.terminals,
             reference.truncations,
+            reference.masks,
+            reference.final_observations,
             reference.num_agents,
             0,
         )

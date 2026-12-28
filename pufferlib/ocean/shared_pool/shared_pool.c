@@ -1,8 +1,7 @@
 #include <raylib.h>
 #include <unistd.h>
-#include "cpr.h"
-#include "puffernet.h"
 #include "shared_pool.h"
+#include "puffernet.h"
 
 int main() {
   CCpr env = {

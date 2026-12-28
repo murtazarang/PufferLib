@@ -79,7 +79,7 @@ def simplify_polyline(geometry, polyline_reduction_threshold, max_segment_length
     return [geometry[i] for i in range(num_points) if not skip[i]]
 
 
-def save_map_binary(map_data, output_file, unique_map_id):
+def save_map_binary(map_data, output_file):
     """Save map data in a binary format readable by C."""
     with open(output_file, "wb") as f:
         num_objects = len(map_data.get("objects", []))
@@ -198,14 +198,10 @@ def save_map_binary(map_data, output_file, unique_map_id):
 
 def _process_single_map(args):
     """Worker function to process a single map file."""
-    i, map_path, binary_path = args
-    try:
-        with open(map_path, "r") as f:
-            map_data = json.load(f)
-        save_map_binary(map_data, str(binary_path), i)
-        return (i, map_path.name, True, None)
-    except Exception as e:
-        return (i, map_path.name, False, str(e))
+    map_path, binary_path = args
+    with open(map_path, "r") as f:
+        map_data = json.load(f)
+    save_map_binary(map_data, str(binary_path))
 
 
 def process_all_maps(
@@ -237,20 +233,12 @@ def process_all_maps(
     tasks = []
     for i, map_path in enumerate(json_files[:max_maps]):
         binary_path = binary_dir / f"map_{i:03d}.bin"
-        tasks.append((i, map_path, binary_path))
+        tasks.append((map_path, binary_path))
 
     with Pool(num_workers) as pool:
-        results = pool.map(_process_single_map, tasks)
+        pool.map(_process_single_map, tasks)
 
-    successful = sum(1 for _, _, success, _ in results if success)
-    failed = sum(1 for _, _, success, _ in results if not success)
-
-    print(f"\nProcessed {successful}/{len(results)} maps successfully.")
-    if failed > 0:
-        print(f"Failed {failed}/{len(results)} files:")
-        for i, name, success, error in results:
-            if not success:
-                print(f"  {name}: {error}")
+    print(f"\nProcessed {len(tasks)} maps.")
 
 
 if __name__ == "__main__":

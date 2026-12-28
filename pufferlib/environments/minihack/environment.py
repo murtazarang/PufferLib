@@ -41,6 +41,7 @@ class MinihackWrapper:
     def __init__(self, env, seed):
         self.env = env
         self.nle = env.unwrapped
+        self.nle._check_abort = lambda observation: False
         self.rng = np.random.default_rng(seed)
         self.observation_space = self.env.observation_space
         self.action_space = self.env.action_space
@@ -59,9 +60,7 @@ class MinihackWrapper:
 
     def step(self, action):
         obs, reward, done, truncated, info = self.env.step(action)
-        if info['end_status'] == self.nle.StepStatus.ABORTED:
-            done = bool(self.nle._is_episode_end(self.nle.last_observation))
-            truncated = not done
+        truncated = not done and self.nle._steps >= self.nle._max_episode_steps
         self.obs = obs
         return obs, reward, done, truncated, info
 

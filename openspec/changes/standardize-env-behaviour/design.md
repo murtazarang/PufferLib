@@ -44,7 +44,7 @@ Some envs have a third shape. For example, impulse_wars returns `e5_o4` on row 4
 
 **Non-Goals:**
 - casRL work: storage, stats, datasets, the `DataScheduler`, catalog configs, and the normalization map (`DS-D22`). The two facts `final_obs_at_truncation` and `final_obs_at_terminal` are fields of casRL's `CreatorMetadata`, and the raise at build is casRL's too (VM-D51.1).
-- casRL catalog configs for the Ocean envs and families outside its catalog (VM-I10).
+- casRL catalog configs; casRL adds them in its own change (user NX-5, which replaces VM-I10).
 - Patches of external libraries (VM-D26, VM-D68).
 - A limit wrapper or a step counter around an env (D-Q2).
 - Backends other than `Serial` and `Multiprocessing`. They are not changed (VM-D21).
@@ -63,7 +63,7 @@ Some envs have a third shape. For example, impulse_wars returns `e5_o4` on row 4
 | `pufferlib/vector.py` | shared buffers, clear at `reset()`, the instance seed `s`, the action copy, worker start, dead-worker check, `close()` | VM-FF11 to VM-FF14, VM-FF16, VM-FF17, VM-FF19, `RA-B1`, `RA-C16`, `RA-C17` |
 | `pufferlib/emulation.py` | same-step reset, terminal wins, the set of ended agents, `MultiBinary` | VM-FF1 to VM-FF4, VM-FF11, VM-FF18 |
 | `pufferlib/pufferlib.py` | the buffer attributes, `PufferEnv.close()`, the gym time limit in `GymToGymnasium` | VM-FF11, VM-FF20, VM-D9a |
-| `O/env_binding.h` | the pointers of `masks` and `final_observations`, the row offset per env, the env seed, the generator functions | VM-FF9, VM-FF11, `RA-B2`, `RA-C15`, `RA-C16` |
+| `O/env_binding.h` | the pointers of `masks` and `final_observations`, the row offset per env, the env seed, the seed hook `my_seed` | VM-FF9, VM-FF11, `RA-B2`, `RA-C15`, `RA-C16` |
 | Ocean env files | flag and mask values, step order, the copy of the final observation, the own limit | VM-FF7, VM-FF11, D-N3, the `RA-` and `OX-` rows |
 | Creators in `E/` | the limit argument and its unit, the correct end flag, raw values, the no-op, fixes for one library | D-Q2, D-N1, D-N2, VM-FF21, VM-D51, VM-D68 |
 
@@ -150,12 +150,13 @@ Rejected: `MY_MASKS`, a switch per C env; the clear of VM-FF12 inside the bindin
 
 ### 7. The env owns its episode limit (D-Q2, D-N1, D-N2, D-N3, VM-D28 to VM-D30, VM-D34, VM-D35, VM-D38)
 
-`max_episode_steps` is an argument of the env constructor or creator. It counts agent steps. The creator converts it to the unit of its env. Toy: Breakout with frameskip 4 turns 27000 steps into 108000 frames. The env stops itself, and the row gets `t = 1`.
+`max_episode_steps` is an argument of the env constructor or creator. It counts agent steps. The creator converts it to the unit of its env. Toy: slimevolley (Gym) turns 600 steps into `t_limit = 3000`. The env stops itself, and the row gets `t = 1`.
 
 - Where a library reports its own limit as a terminal, the creator corrects the flag from the env's own state (D-N2). This must also happen for pokemon_red and vizdoom, which set both flags: "terminal wins" would turn their limit into `d = 1`.
 - The default is today's real length. Three C envs compare with `>` today, so their defaults are 61 (tower_climb), 1001 (shared_pool) and 901 (asteroids).
 - procgen has no settable limit. Its creator holds a table of the timeouts, labels the timeout as `t`, and takes `max_episode_steps=None`. `None` selects the timeout of the game. Any other number than that timeout raises `ValueError` (VM-D26, VM-D35). The step number that it keeps never ends an episode. Toy: coinrun with `None` or 1000 builds; coinrun with 500 raises.
 - impulse_wars resolves its default by mode: 900 in the limited mode (`is_training` and `num_drones != num_agents`), and `None` in every other mode. So a call that does not name the argument never raises, and the default is today's real length (VM-S12, VM-D34). Only an explicit value that does not fit the mode raises `ValueError` (VM-I12). Toy: self-play with 900 raises; self-play without the argument builds with no limit. An explicit `None` in the limited mode raises too, so the constructor uses a sentinel default: "not given" then differs from an explicit `None`.
+- atari uses ALE's own limit. ALE also counts the frames that its reset plays, so the creator adds them: `max_num_frames_per_episode` is `N × frameskip` plus the reset frames. Without them an episode of name_this_game ended at row 66 and not 200 (ran).
 - g2048 gets no argument, because its cap grows during the episode (VM-D28). The clock of freeway is the task end, so it stays `d = 1` (VM-D53). ALE's Freeway-v5 also reports `terminated` there (ran).
 
 Rejected:
@@ -198,7 +199,7 @@ env_binding.h, or a Python PufferEnv itself:
 
 Toy, seed 7 and 6 envs: the env seeds are 43 to 48 with 1 instance × 6, with 3 × 2 on Serial, and with 3 × 2 on Multiprocessing.
 
-- Each C env holds its generator in its struct. The generator function returns 0 to `RAND_MAX`, so `rand() % n` keeps its distribution. Only the numbers change.
+- Each C env holds its generator in its struct. The generator is libc `rand_r` on the env's own state; impulse_wars keeps its own generator. `rand_r` returns 0 to `RAND_MAX`, so `rand() % n` keeps its distribution. Only the numbers change.
 - `reset(seed)` sets the generator again, and it makes again what the env built from its seed (map, track). The same-step reset does not touch the generator.
 - `vecenv.async_reset()` with no seed goes on with the generators on both backends. As the first call it is `async_reset(0)` (VM-S17, `RA-C17`). Today the default of `seed` is `None` in Serial (`vector.py:117`) and 0 in Multiprocessing (`:455`). Both get `None`.
 - Drawing code (`c_render`) does not use the generator.
@@ -216,7 +217,7 @@ Rejected:
 
 drive has one generator per agent slot, `1 + s * num_agents + slot`, because the number of its envs depends on the maps that they draw. An env draws its map from the generator of its first slot. All envs of an instance end together, so the instance draws new maps only on an end row (user NX-4 B).
 
-### 11. kinetix on the GPU is the one exception to "same seed, same rows" (VM-D70)
+### 11. kinetix on the GPU does not repeat its rows; mani_skill and drive repeat for one layout (VM-D70, VM-D69)
 
 Jax2D adds contact impulses with a float scatter, and the GPU adds them in a free order (read). The two XLA determinism options repair this, but a step with 2048 lanes then takes 100 ms and not 30 ms (ran). The user chose speed. The library's authors set no such option either. `JAX_PLATFORMS=cpu` gives bit-equal rows (ran). craftax repeats on the GPU without options (ran).
 
@@ -259,7 +260,7 @@ References: Gymnasium and Stable-Baselines3 finish the pending step, send a clos
 
 Rejected: `daemon=True`. A daemon process cannot start the child processes of stable_retro, and it would skip `env.close()`.
 
-### 15. Families outside the casRL catalog (VM-D48, VM-D55 to VM-D61, VM-D68, VM-D73)
+### 15. Families that the casRL catalog did not have (user NX-5: casRL adds them) (VM-D48, VM-D55 to VM-D61, VM-D68, VM-D73)
 
 connect4, drone and freeway, and the families craftax, kinetix, mani_skill, smac, stable_retro, test, cogames, nmmo, griddly and microrts, meet the same standard. Choices that shape the code:
 
@@ -296,7 +297,7 @@ Each driver builds its env through `pufferlib.vector.make` and runs two times: `
 - dm_lab runs one process per backend, because a second build in one process hung in the audit (ran, cause unknown).
 - A `final_obs` driver runs for each of the 34 headers, because a copy at a wrong site gives a wrong value with no error.
 
-The existing tests get repairs only: six files are repaired and seven are deleted, because their tested code is gone. Rejected: new tests; an import repair of `tests/test_extensions.py`.
+The existing tests get repairs only: eight files are repaired, and seven are deleted, because their tested code is gone. Rejected: new tests; an import repair of `tests/test_extensions.py`.
 
 ### Order constraints
 
@@ -358,6 +359,8 @@ The casRL texts change in casRL's own OpenSpec change, not here.
 - The sources of decision 3 give no valid final observation at the named ends. At a NaN end the final observation is finite but not a real state (VM-D71).
 - kinetix rows can differ between two GPU runs (VM-D70).
 - mani_skill repeats only for the same worker layout, because the lanes that end together share one draw (VM-D69).
+- atari double_dunk with `repeat_action_probability > 0`: its reset plays a random number of frames, so its limit can be some steps off (rows 36 to 60 for limit 50 with frameskip 1), and `max_episode_steps=5` does not finish (ran). All casRL configs use 0.0. The count is constant in the other 99 games that load.
+- drive repeats only for the same `num_agents` per instance, because an instance cuts its last map at its last agent slot (OX-V17).
 - microrts has no `coacAI`, the main opponent of its paper (VM-D73).
 - `mani_skill.ini` was tuned for the deleted reward mode (VM-D72) `[INFERENCE: its values can be wrong now]`.
 - A worker that crashed or hangs cannot close its env, so a process of that env can stay (VM-FF19).
@@ -377,6 +380,6 @@ A fork user who is not casRL must do this:
 - Delete code that skips the extra row of an emulated episode.
 - Replace `reset_frequency` (terraform), `max_steps` (trash_pickup, tribal_village) and `max_cycles` (mpe2) with `max_episode_steps`.
 - Remove `obs_norm` and `gamma` from mujoco calls.
-- Remove `rng` and `i` from whisker_racer calls.
+- Remove `rng` and `i` from whisker_racer calls, and the deleted size arguments from enduro, shared_pool, nmmo3, grid and moba calls (tasks 7b.35).
 
 **Rollback:** revert the commits of this change. There is no data to migrate and no flag that selects the old behaviour. casRL rolls back by pointing its dependency at the old commit `50334841`. Do not revert single fixes: a part of the change gives two meanings of a row again.

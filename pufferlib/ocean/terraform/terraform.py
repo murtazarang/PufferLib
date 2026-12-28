@@ -12,6 +12,8 @@ class Terraform(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, num_agents=8, map_size=64,
             render_mode=None, log_interval=32, buf=None, seed=0, max_episode_steps=8192,
                  reward_scale=0.01):
+        if map_size > 66:
+            raise ValueError('map_size must be at most 66')
         self.single_observation_space = gymnasium.spaces.Box(low=-1, high=16,
             shape=(2*OBS_SIZE*OBS_SIZE + 5 + 36*2,), dtype=np.float32)
         self.single_action_space = gymnasium.spaces.MultiDiscrete([5, 5, 3], dtype=np.int32)
