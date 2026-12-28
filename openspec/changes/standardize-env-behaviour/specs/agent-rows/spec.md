@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Defines what one row of `recv()` holds, with one meaning for every environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`, so that one training loop can treat all rows in the same way.
+Defines what one row of `recv()` holds, with one meaning for every environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`, so that one training loop can treat all rows in the same way. `recv()` gives one row per agent slot, so an env with 3 agents fills 3 rows per step. Toy: 2 envs × 3 agents give 6 rows.
 
-Names in this spec: row `k` holds the observation `o`, and the reward `r`, terminal flag `d`, truncation flag `t` and mask `m` of the action before it. `final_obs` is the row's slot in the `final_observations` buffer. Toy: lane `b1` plays episode `e5` with 4 actions. `e5_a3` ends `e5`, and row 4 holds its result. `e5_o4` is the final observation, and `e6_o0` is the first observation of the next episode.
+Names in this spec: Row `k` of a lane is the row of one agent slot after step `k`. Row `k` holds the observation `o`, and the reward `r`, terminal flag `d`, truncation flag `t` and mask `m` of the action before it. `final_obs` is the row's slot in the `final_observations` buffer. Toy: lane `b1` plays episode `e5` with 4 actions. `e5_a3` ends `e5`, and row 4 holds its result. `e5_o4` is the final observation, and `e6_o0` is the first observation of the next episode. `reset(s)` on a vector env means `vecenv.async_reset(s)` and then `recv()`.
 
 ## ADDED Requirements
 
@@ -199,7 +199,7 @@ Every value of `o` SHALL be inside the observation space that the env declares (
 - **THEN** each frame shows the paddles and the ball, and is not black
 
 ### Requirement: The first row after a reset starts clean
-The first row after `reset()` SHALL hold the first observation of the new episode, with `r = d = t = 0`. It SHALL have `m = 1`, except `m = 0` for an agent that is absent at the reset (VM-S6, VM-FF3, VM-FF12, VM-D33).
+The first row after `vecenv.async_reset(seed)`, which the next `recv()` returns, SHALL hold the first observation of the new episode, with `r = d = t = 0`. It SHALL have `m = 1`, except `m = 0` for an agent that is absent at the reset (VM-S6, VM-FF3, VM-FF12, VM-D33).
 
 #### Scenario: Reset directly after an end row
 - **WHEN** a native cartpole row has `d = 1` and the caller resets the vector env
@@ -218,7 +218,7 @@ The first row after `reset()` SHALL hold the first observation of the new episod
 - **THEN** the first row of `p1` has `m = 0` and `r = d = t = 0`
 
 ### Requirement: A reset keeps nothing of the old episode
-`reset()` SHALL keep no state, count, sum or observation of the old episode. A second `reset()` SHALL return with both backends (VM-S7, VM-FF21, `RA-A8`, `RA-A9`, `RA-B1`).
+`vecenv.async_reset(seed)` SHALL keep no state, count, sum or observation of the old episode. A second `async_reset` and its `recv()` SHALL return with both backends (VM-S7, VM-FF21, `RA-A8`, `RA-A9`, `RA-B1`).
 
 #### Scenario: tower_climb count
 - **WHEN** tower_climb takes 40 steps and then the caller resets it
@@ -233,8 +233,8 @@ The first row after `reset()` SHALL hold the first observation of the new episod
 - **THEN** the first row shows the first frame of a new level
 
 #### Scenario: Second reset with 3 workers
-- **WHEN** an env gives infos, and the caller runs `reset(1)`, `recv()`, `reset(2)`, `recv()` on Multiprocessing with 3 workers
-- **THEN** the second `reset` returns and the last `recv()` gives the new first rows
+- **WHEN** an env gives infos, and the caller runs `async_reset(1)`, `recv()`, `async_reset(2)`, `recv()` on Multiprocessing with 3 workers
+- **THEN** the second `async_reset` returns and the last `recv()` gives the new first rows
 
 #### Scenario: close
 - **WHEN** a smac run with 3 workers calls `close()`

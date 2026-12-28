@@ -4,6 +4,8 @@
 
 Defines the seed of each environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`, the random generator that each environment owns, and what one seed repeats. The same seed and the same actions give the same rows on both backends and with every worker count, with the named exceptions.
 
+In this spec, `reset(s)` on a vector env means `vecenv.async_reset(s)` and then `recv()`.
+
 ## ADDED Requirements
 
 ### Requirement: One seed formula for every env
@@ -103,15 +105,15 @@ After `reset(seed)`, the rows SHALL depend only on the seed, the global index of
 - **WHEN** coinrun gets `reset(7)`, 20 steps and `reset(7)`
 - **THEN** both resets give the same first level, although the procgen library takes a seed only when it is built
 
-### Requirement: reset without a seed goes on with the generators
-`reset()` with no seed SHALL start a new episode in every env and SHALL keep the generators as they are. As the first reset after the build it SHALL do the same as `reset(0)`. This SHALL hold for `vecenv.reset()` and for `vecenv.async_reset()`. Serial and Multiprocessing SHALL give the same rows (VM-S17, RA-C17).
+### Requirement: async_reset without a seed goes on with the generators
+`vecenv.async_reset()` with no seed SHALL start a new episode in every env and SHALL keep the generators as they are. As the first reset after the build it SHALL do the same as `async_reset(0)`. The default of `seed` SHALL be `None` in Serial and in Multiprocessing, and both SHALL give the same rows (VM-S17, RA-C17).
 
 #### Scenario: First reset
-- **WHEN** one vector env gets `vecenv.reset()` as its first call, a second one gets `vecenv.async_reset()`, and a third one gets `vecenv.reset(0)`
-- **THEN** the first rows of all three are equal
+- **WHEN** one vector env gets `async_reset()` and `recv()` as its first calls, and an equal one gets `async_reset(0)` and `recv()`
+- **THEN** the first rows are equal
 
 #### Scenario: Reset in the middle of a run
-- **WHEN** a vector env gets `reset(7)`, 20 steps and `reset()`, once with Serial and once with Multiprocessing with 3 workers
+- **WHEN** a vector env gets `async_reset(7)`, `recv()`, 20 steps, `async_reset()` and `recv()`, once with Serial and once with Multiprocessing with 3 workers
 - **THEN** both backends give equal rows after the second reset
 - **AND** the generators go on; they do not start again from seed 0
 

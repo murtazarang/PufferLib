@@ -17,12 +17,12 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
 - **Flags.** A flag is on the row of the action that caused the end, on one row only, and a terminal wins over a truncation. In mani_skill and kinetix, a NaN in the simulator state is a terminal with `r = 0` (VM-S2, VM-S3, VM-FF4, VM-D71).
 - **Final observation.** A new `make` keyword `compute_final_obs` turns on a `final_observations` buffer. It holds `e5_o4` on every row that has an end flag. The spec names the sources and ends with no valid final observation (VM-S10, VM-FF11, VM-D21, VM-D51.1).
 - **Masks and padding.** Every C env gets a `masks` buffer. `m = 1` exactly when the agent acted. A padding row has `r = d = t = 0, m = 0`. A dead agent gets `d = 1` once (VM-S8, VM-S9, VM-FF9, VM-FF2, VM-FF3).
-- **Reset.** The first row after `reset()` has the first observation, `r = d = t = 0` and `m = 1`. `reset()` keeps nothing of the old episode (VM-S6, VM-S7, VM-FF12).
+- **Reset.** The first row after `async_reset(seed)`, which `recv()` returns, has the first observation, `r = d = t = 0` and `m = 1`. `async_reset(seed)` keeps nothing of the old episode (VM-S6, VM-S7, VM-FF12).
 - **Episode limits.** The env counts its own steps. A settable limit is the creator argument `max_episode_steps`. A step limit gives `t = 1`; a task end gives `d = 1`. PufferLib's minigrid cut at 100 is deleted (VM-S11 to VM-S13).
   - **BREAKING**: minigrid runs to its own limit (196 for LavaGapS7). Ocean envs take the limit as a constructor argument in place of a compiled number.
 - **Raw values.** `o` and `r` are the env's own values. **BREAKING**: the mujoco and procgen running normalizers and clips, the classic_control clips, the mani_skill clamp and the mujoco arguments `obs_norm` and `gamma` are deleted (VM-S4, VM-S5, VM-FF21).
 - **Seeds.** The seed of each env is `1 + seed * total_envs + global_index`. Each env has its own random generator; no clock, no `rand()`, no global NumPy or torch generator. The same seed gives the same rows with `Serial`, with `Multiprocessing` and with every worker count. One named exception: kinetix on the GPU (VM-S14 to VM-S17, VM-D70).
-  - **BREAKING**: `vecenv.reset()` with no seed no longer means seed 42. As the first call it is `reset(0)`; later it goes on with the generators (VM-S17, `RA-C17`).
+  - `async_reset()` with no seed goes on with the generators on both backends. As the first call it is `async_reset(0)`. Today `Multiprocessing` starts again with seed 0 (VM-S17, `RA-C17`).
 - **Actions.** Every action of a living agent reaches the env with the value and type that the policy chose. `Serial.send` copies the actions into its buffer. `MultiBinary(n)` becomes `n` choices of 2. An action outside the legal set is a no-op (VM-S18 to VM-S20, VM-FF17, VM-FF18).
 - **Episode reports.** An env that reports episode sums reports each ended episode once, with the sums of the whole episode (VM-S21).
 - **Backends.** **BREAKING**: `Multiprocessing` always starts its workers with `spawn`. A dead worker raises. `close()` ends every worker and the processes that its envs own, and it also runs at exit. `Serial` closes the env it builds only to read the spaces. `PufferEnv.close()` is `pass` by default (VM-FF13, VM-FF14, VM-FF16, VM-FF19, VM-FF20).
@@ -35,12 +35,12 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
   - microrts has new observation and action spaces.
 - **Env fixes.** The per-env fixes of VM sections 5.1 to 5.3 and 6: the Ocean C envs, the emulated creators (procgen, minihack, butterfly, classic_control, mpe2, open_spiel, tribal_village and others), and the families craftax, kinetix, mani_skill, smac, stable_retro, cogames, nmmo, griddly, microrts and test.
   - **New class for your approval (VM-D57):** `RetroSubprocessEnv` in the stable_retro creator. It runs each emulator in its own child process, started with `spawn`, and `close()` ends the child. Toy: `num_envs = 3` on Serial gives 3 child processes and 0 emulators in the main process.
-- **Wording for your approval (VM-D20):** the requirements of `specs/env-rows/spec.md`.
+- **Wording for your approval (VM-D20):** the requirements of `specs/agent-rows/spec.md`.
 - **Details this change adds where VM gives no exact rule:**
   - Each env keeps its own rule for a continuous (`Box`) action outside its bounds. The no-op rule of VM-S20 is for discrete actions. Toy, HalfCheetah, bounds −1 to 1: the policy sends 1.5, and mujoco's `ClipAction`, which stays, gives the simulator 1.0.
   - Every env that takes `max_episode_steps` raises `ValueError` for a value below 1 (VM 6.4 says 0 is not allowed).
   - impulse_wars uses a sentinel default: not given means 900 in its limited mode and `None` in every other mode. An explicit value that does not fit the mode raises `ValueError` (VM-D34, VM-I12).
-  - `make` raises `pufferlib.APIUsageError` for `compute_final_obs=True` with a backend other than `Serial` or `Multiprocessing`.
+  - `compute_final_obs=True` also works with `backend=PufferEnv`, the default of `make`: the native env allocates `final_observations` itself and fills it as under `Serial`. It has this buffer also when nobody asks. Only `Ray` raises `pufferlib.APIUsageError`.
   - connect4, drone and freeway give a valid final observation at every end (OX-V1, OX-V10).
   - The Python toys in `ocean/sanity.py` get their own generators, and the stale names in `microrts.ini` and `stable_retro.ini` are corrected.
 - **Removals.** **BREAKING**: `ocean/tactical`, `ocean/drive` and the families gvgai, metta, minerl, links_awaken, gpudrive and trade_sim, with their install extras. The fork test files whose tested code is gone are deleted; six others are repaired so they run (VM-FF15).
@@ -48,7 +48,7 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
 ## Capabilities
 
 ### New Capabilities
-- `env-rows`: what one `recv()` row holds for every env: reset timing, end flags, rewards and observations as raw values, masks and padding, the first row after `reset()`, the final observation and the ends where it is not valid, and the episode reports.
+- `agent-rows`: what one `recv()` row, the row of one agent slot, holds for every env: reset timing, end flags, rewards and observations as raw values, masks and padding, the first row after `async_reset(seed)`, the final observation and the ends where it is not valid, and the episode reports.
 - `episode-limits`: how an env counts its own steps, the creator argument `max_episode_steps`, the flag a limit sets, and envs with no limit.
 - `env-seeds`: the seed formula, one random generator per env, and repeatable rows across backends and worker counts, with the named exceptions.
 - `env-actions`: how actions reach the env (values, types, `MultiBinary`), and the no-op rule for an action outside the legal set.

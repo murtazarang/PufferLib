@@ -47,7 +47,7 @@ Some envs have a third shape. For example, impulse_wars returns `e5_o4` on row 4
 - casRL catalog configs for the Ocean envs and families outside its catalog (VM-I10).
 - Patches of external libraries (VM-D26, VM-D68).
 - A limit wrapper or a step counter around an env (D-Q2).
-- A `final_observations` buffer for the backends `Ray` and `PufferEnv`. `make` raises if a caller asks for it there (VM-D21, decision 2).
+- A `final_observations` buffer for the backend `Ray`. `make` raises if a caller asks for it there (VM-D21, decision 2).
 - Envs without a built binding: matsci, robocode, rocket_lander, tcg (VM-D48, group G4).
 - The policies in the families' `torch.py` files (VM 5.1).
 - Rows of a run that somebody renders. asteroids and tower_climb can differ there (VM 4.4).
@@ -85,13 +85,17 @@ Rejected:
 
 ### 2. The final observation is one more shared buffer (VM-D21 option A, VM-FF11, VM-D12a)
 
-`make(..., compute_final_obs=True)` allocates `vecenv.final_observations`. It has the shape, dtype and slots of `observations`. Every place that slices `observations` slices it in the same way. Without the keyword it is not allocated: the binding passes a null pointer, and native envs skip the copy.
+`make(..., compute_final_obs=True)` allocates `vecenv.final_observations`. It has the shape, dtype and slots of `observations`. Every place that slices `observations` slices it in the same way. Without the keyword, `Serial` and `Multiprocessing` do not allocate it: the binding passes a null pointer, and native envs skip the copy.
 
 A row of it is valid only in the `recv()` whose `d` or `t` is set for that slot. Other rows keep old values, and nobody clears them. A clear would cost a write on each step.
 
 In a native env the order at each flag site is: compute the observation of the ended state, copy, reset, compute (D-Q10). Toy, cartpole: a copy before the first compute gives `e5_o3`, one step old, with no error. snake, nmmo3 and battle build observations once, after the respawn, so their step is restructured. 33 env headers need the copy (list in VM 5.1).
 
-Only `Serial` and `Multiprocessing` support the keyword. With another backend (`Ray`, `PufferEnv`), `compute_final_obs=True` makes `make` raise `pufferlib.APIUsageError`, its existing error for bad arguments, and the error names the backend. Reason: a caller must never read a buffer that nobody fills (VM-D21, VM-D12a). The check runs before the early return for `backend=PufferEnv`, because that path ignores all extra keywords today.
+`backend=PufferEnv`, the default of `make`, supports the keyword too (added detail, see the proposal). It returns one native env instance with no vector layer. The instance gets its buffers from `set_buffers(env, buf=None)` (`pufferlib/pufferlib.py:22-43`), and this path now also allocates `final_observations`: zeros, with the shape and dtype of `observations`. The env then fills it exactly as under `Serial`. Toy: one Cartpole instance has 2 lanes, and `e5_a3` ends `e5` in lane `b1`; `final_observations[b1] = e5_o4`.
+
+`set_buffers` runs in the constructor of the env, and the binding takes the pointers there. `make` cannot tell the constructor whether the caller asked. So such an instance always has the buffer and always makes the copy on end rows. The cost is one more observation array and one copy per end. `Serial` calls `set_buffers` for its own buffers too, so it says whether the caller asked.
+
+Only `Ray` does not support the keyword, because this change does not touch `Ray`. `compute_final_obs=True` with `Ray` makes `make` raise `pufferlib.APIUsageError`, its existing error for bad arguments, and the error names `Ray`. Reason: a caller must never read a buffer that nobody fills (VM-D21, VM-D12a).
 
 Why a buffer: the worker writes into shared memory before it sets its semaphore, as it does for `observations`. There is no pickling, and callers of `recv()` do not change.
 
@@ -201,7 +205,7 @@ Toy, seed 7 and 6 envs: the env seeds are 43 to 48 with 1 instance × 6, with 3 
 
 - Each C env holds its generator in its struct. The generator function returns 0 to `RAND_MAX`, so `rand() % n` keeps its distribution. Only the numbers change.
 - `reset(seed)` sets the generator again, and it makes again what the env built from its seed (map, track). The same-step reset does not touch the generator.
-- `reset()` with no seed goes on with the generators on both backends. As the first call it is `reset(0)` (VM-S17, `RA-C17`). The public `vecenv.reset()` is the function `reset(vecenv, seed=42)` (`vector.py:41`), so its default becomes `None`. Else a call with no seed always sends 42.
+- `vecenv.async_reset()` with no seed goes on with the generators on both backends. As the first call it is `async_reset(0)` (VM-S17, `RA-C17`). Today the default of `seed` is `None` in Serial (`vector.py:117`) and 0 in Multiprocessing (`:455`). Both get `None`.
 - Drawing code (`c_render`) does not use the generator.
 
 Why the `1 +`: glibc gives the same numbers for `srand(0)` and `srand(1)` (ran). Why one generator per env: today all C envs of a process share one `rand()` stream, so rows depend on the layout (breakout differs from row 1, ran).
@@ -379,6 +383,5 @@ A fork user who is not casRL must do this:
 - Replace `reset_frequency` (terraform), `max_steps` (trash_pickup, tribal_village) and `max_cycles` (mpe2) with `max_episode_steps`.
 - Remove `obs_norm` and `gamma` from mujoco calls.
 - Remove `rng` and `i` from whisker_racer calls.
-- Pass a seed to `vecenv.reset()` if the script needs one. A call with no seed no longer means seed 42.
 
 **Rollback:** revert the commits of this change. There is no data to migrate and no flag that selects the old behaviour. casRL rolls back by pointing its dependency at the old commit `50334841`. Do not revert single fixes: a part of the change gives two meanings of a row again.
