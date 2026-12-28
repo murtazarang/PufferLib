@@ -90,7 +90,8 @@ class ManiPufferEnv(pufferlib.PufferEnv):
             if self.final_observations is not None:
                 self.final_observations[ended.cpu()] = obs[ended].cpu()
             episode = info['episode']
-            episode['return'] = self.returns
+            del episode['return']
+            episode['episode_return'] = self.returns
             episode['reward'] = self.returns / episode['episode_len']
             for k, v in episode.items():
                 self.logs[k] += v[ended].float().sum().item()
