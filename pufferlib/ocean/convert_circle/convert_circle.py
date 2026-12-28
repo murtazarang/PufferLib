@@ -29,7 +29,9 @@ class ConvertCircle(pufferlib.PufferEnv):
                 self.rewards[i*num_agents:(i+1)*num_agents],
                 self.terminals[i*num_agents:(i+1)*num_agents],
                 self.truncations[i*num_agents:(i+1)*num_agents],
-                seed, width=width, height=height,
+                self.masks[i*num_agents:(i+1)*num_agents],
+                None if self.final_observations is None else self.final_observations[i*num_agents:(i+1)*num_agents],
+                1 + seed*num_envs + i, width=width, height=height,
                 num_agents=num_agents, num_factories=num_factories,
                 num_resources=num_resources, equidistant=equidistant,
                 radius=radius)
@@ -37,7 +39,7 @@ class ConvertCircle(pufferlib.PufferEnv):
 
         self.c_envs = binding.vectorize(*c_envs)
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         self.tick = 0
         return self.observations, []

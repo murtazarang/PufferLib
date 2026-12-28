@@ -185,6 +185,9 @@ typedef struct Enduro {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     size_t obs_size;
     int num_envs;
     float width;

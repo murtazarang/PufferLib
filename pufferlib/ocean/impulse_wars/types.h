@@ -445,6 +445,7 @@ typedef struct iwEnv {
     uint8_t *masks;
     uint8_t *terminals;
     uint8_t *truncations;
+    uint8_t *final_observations;
 
     uint8_t frameRate;
     float deltaTime;

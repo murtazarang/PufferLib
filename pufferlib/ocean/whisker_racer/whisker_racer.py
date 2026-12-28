@@ -47,7 +47,9 @@ class WhiskerRacer(pufferlib.PufferEnv):
                 self.rewards[i:i+1],
                 self.terminals[i:i+1],
                 self.truncations[i:i+1],
-                seed, num_envs=num_envs, seed=seed, frameskip=frameskip, width=width, height=height,
+                self.masks[i:i+1],
+                None if self.final_observations is None else self.final_observations[i:i+1],
+                1 + seed*num_envs + i, num_envs=num_envs, frameskip=frameskip, width=width, height=height,
                 llw_ang=llw_ang, flw_ang=flw_ang, frw_ang=frw_ang, rrw_ang=rrw_ang, max_whisker_length=max_whisker_length,
                 turn_pi_frac=turn_pi_frac, maxv=maxv, render=render, continuous=continuous,
                 reward_yellow=reward_yellow, reward_green=reward_green, gamma=gamma, track_width=track_width,
@@ -58,7 +60,7 @@ class WhiskerRacer(pufferlib.PufferEnv):
             c_envs.append(env_id)
         self.c_envs = binding.vectorize(*c_envs)
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         self.tick = 0
         return self.observations, []

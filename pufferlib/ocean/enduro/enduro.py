@@ -1,4 +1,3 @@
-import random
 import numpy as np
 import gymnasium
 
@@ -9,7 +8,7 @@ class Enduro(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None,
                  width=152, height=210, car_width=16, car_height=11,
                  max_enemies=10, frameskip=1, continuous=False,
-                 log_interval=128, buf=None, seed=None):
+                 log_interval=128, buf=None, seed=0):
         
         self.single_observation_space = gymnasium.spaces.Box(
             low=0, high=1, shape=(8 + (5 * max_enemies) + 9 + 1,), dtype=np.float32
@@ -23,15 +22,12 @@ class Enduro(pufferlib.PufferEnv):
         self.log_interval = log_interval
         self.human_action = None
         self.tick = 0
-        if seed is None:
-            self.seed = random.randint(1, 1000000)
-        else:
-            self.seed = 0
         super().__init__(buf)
 
         self.c_envs = binding.vec_init(
             self.observations, self.actions, self.rewards,
-            self.terminals, self.truncations, num_envs, self.seed,
+            self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed,
             width=width, height=height, car_width=car_width,
             car_height=car_height, max_enemies=max_enemies,
             frameskip=frameskip, continuous=continuous
@@ -63,7 +59,7 @@ class Enduro(pufferlib.PufferEnv):
 
 def test_performance(timeout=10, atn_cache=1024):
     env = Enduro(num_envs=2)
-    env.reset(env.seed)
+    env.reset()
     tick = 0
 
     actions = np.random.randint(0, env.single_action_space.n, (atn_cache, env.num_agents))

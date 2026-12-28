@@ -24,7 +24,8 @@ class TowerClimb(pufferlib.PufferEnv):
         c_envs = []
         self.c_state = binding.shared(num_maps=num_maps)
         self.c_envs = binding.vec_init(self.observations, self.actions,
-            self.rewards, self.terminals, self.truncations, num_envs, seed,
+            self.rewards, self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed,
             num_maps=num_maps, reward_climb_row=reward_climb_row,
             reward_fall_row=reward_fall_row, reward_illegal_move=reward_illegal_move,
             reward_move_block=reward_move_block, state=self.c_state)

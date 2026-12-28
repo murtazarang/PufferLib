@@ -158,7 +158,9 @@ class NMMO3(pufferlib.PufferEnv):
                 self.rewards[player_count:player_count+players],
                 self.terminals[player_count:player_count+players],
                 self.truncations[player_count:player_count+players],
-                i + seed*num_envs,
+                self.masks[player_count:player_count+players],
+                None if self.final_observations is None else self.final_observations[player_count:player_count+players],
+                1 + seed*num_envs + i,
                 width=width[i],
                 height=height[i],
                 num_players=num_players[i],
@@ -185,7 +187,7 @@ class NMMO3(pufferlib.PufferEnv):
 
         self.c_envs = binding.vectorize(*c_envs)
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         self.rewards.fill(0)
         self.is_reset = True
         binding.vec_reset(self.c_envs, seed)

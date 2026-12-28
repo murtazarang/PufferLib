@@ -26,6 +26,13 @@ static int my_put(Env* env, PyObject* args, PyObject* kwargs) {
 }
 #endif
 
+static void my_seed(Env* env, uint64_t seed);
+#ifndef MY_SEED
+static void my_seed(Env* env, uint64_t seed) {
+    env->rng = seed;
+}
+#endif
+
 #ifndef MY_METHODS
 #define MY_METHODS {NULL, NULL, 0, NULL}
 #endif
@@ -48,8 +55,8 @@ static Env* unpack_env(PyObject* args) {
 
 // Python function to initialize the environment
 static PyObject* env_init(PyObject* self, PyObject* args, PyObject* kwargs) {
-    if (PyTuple_Size(args) != 6) {
-        PyErr_SetString(PyExc_TypeError, "Environment requires 5 arguments");
+    if (PyTuple_Size(args) != 8) {
+        PyErr_SetString(PyExc_TypeError, "Environment requires 8 arguments");
         return NULL;
     }
 
@@ -134,34 +141,50 @@ static PyObject* env_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         return NULL;
     }
     env->truncations = PyArray_DATA(truncations);
-    
-    
-    PyObject* seed_arg = PyTuple_GetItem(args, 5);
+
+    PyObject* mask = PyTuple_GetItem(args, 5);
+    if (!PyObject_TypeCheck(mask, &PyArray_Type)) {
+        PyErr_SetString(PyExc_TypeError, "Masks must be a NumPy array");
+        return NULL;
+    }
+    PyArrayObject* masks = (PyArrayObject*)mask;
+    if (!PyArray_ISCONTIGUOUS(masks)) {
+        PyErr_SetString(PyExc_ValueError, "Masks must be contiguous");
+        return NULL;
+    }
+    if (PyArray_NDIM(masks) != 1) {
+        PyErr_SetString(PyExc_ValueError, "Masks must be 1D");
+        return NULL;
+    }
+    env->masks = PyArray_DATA(masks);
+
+    PyObject* final_obs = PyTuple_GetItem(args, 6);
+    if (final_obs != Py_None) {
+        if (!PyObject_TypeCheck(final_obs, &PyArray_Type)) {
+            PyErr_SetString(PyExc_TypeError, "Final observations must be a NumPy array or None");
+            return NULL;
+        }
+        PyArrayObject* final_observations = (PyArrayObject*)final_obs;
+        if (!PyArray_ISCONTIGUOUS(final_observations)) {
+            PyErr_SetString(PyExc_ValueError, "Final observations must be contiguous");
+            return NULL;
+        }
+        env->final_observations = PyArray_DATA(final_observations);
+    }
+
+    PyObject* seed_arg = PyTuple_GetItem(args, 7);
     if (!PyObject_TypeCheck(seed_arg, &PyLong_Type)) {
         PyErr_SetString(PyExc_TypeError, "seed must be an integer");
         return NULL;
     }
-    int seed = PyLong_AsLong(seed_arg);
- 
-    // Assumes each process has the same number of environments
-    srand(seed);
+    my_seed(env, PyLong_AsLongLong(seed_arg));
 
     // If kwargs is NULL, create a new dictionary
     if (kwargs == NULL) {
         kwargs = PyDict_New();
     } else {
-        Py_INCREF(kwargs);  // We need to increment the reference since we'll be modifying it
+        Py_INCREF(kwargs);
     }
-
-    // Add the seed to kwargs
-    PyObject* py_seed = PyLong_FromLong(seed);
-    if (PyDict_SetItemString(kwargs, "seed", py_seed) < 0) {
-        PyErr_SetString(PyExc_RuntimeError, "Failed to set seed in kwargs");
-        Py_DECREF(py_seed);
-        Py_DECREF(kwargs);
-        return NULL;
-    }
-    Py_DECREF(py_seed);
 
     PyObject* empty_args = PyTuple_New(0);
     my_init(env, empty_args, kwargs);
@@ -183,6 +206,10 @@ static PyObject* env_reset(PyObject* self, PyObject* args) {
     Env* env = unpack_env(args);
     if (!env){
         return NULL;
+    }
+    PyObject* seed_arg = PyTuple_GetItem(args, 1);
+    if (seed_arg != Py_None) {
+        my_seed(env, PyLong_AsLongLong(seed_arg));
     }
     c_reset(env);
     Py_RETURN_NONE;
@@ -286,8 +313,8 @@ static VecEnv* unpack_vecenv(PyObject* args) {
 }
 
 static PyObject* vec_init(PyObject* self, PyObject* args, PyObject* kwargs) {
-    if (PyTuple_Size(args) != 7) {
-        PyErr_SetString(PyExc_TypeError, "vec_init requires 6 arguments");
+    if (PyTuple_Size(args) != 9) {
+        PyErr_SetString(PyExc_TypeError, "vec_init requires 9 arguments");
         return NULL;
     }
 
@@ -296,7 +323,7 @@ static PyObject* vec_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         PyErr_SetString(PyExc_MemoryError, "Failed to allocate vec env");
         return NULL;
     }
-    PyObject* num_envs_arg = PyTuple_GetItem(args, 5);
+    PyObject* num_envs_arg = PyTuple_GetItem(args, 7);
     if (!PyObject_TypeCheck(num_envs_arg, &PyLong_Type)) {
         PyErr_SetString(PyExc_TypeError, "num_envs must be an integer");
         return NULL;
@@ -313,12 +340,12 @@ static PyObject* vec_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         return NULL;
     }
 
-    PyObject* seed_obj = PyTuple_GetItem(args, 6);
+    PyObject* seed_obj = PyTuple_GetItem(args, 8);
     if (!PyObject_TypeCheck(seed_obj, &PyLong_Type)) {
         PyErr_SetString(PyExc_TypeError, "seed must be an integer");
         return NULL;
     }
-    int seed = PyLong_AsLong(seed_obj);
+    uint64_t seed = PyLong_AsLongLong(seed_obj);
 
     PyObject* obs = PyTuple_GetItem(args, 0);
     if (!PyObject_TypeCheck(obs, &PyArray_Type)) {
@@ -395,11 +422,39 @@ static PyObject* vec_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         return NULL;
     }
 
+    PyObject* mask = PyTuple_GetItem(args, 5);
+    if (!PyObject_TypeCheck(mask, &PyArray_Type)) {
+        PyErr_SetString(PyExc_TypeError, "Masks must be a NumPy array");
+        return NULL;
+    }
+    PyArrayObject* masks = (PyArrayObject*)mask;
+    if (!PyArray_ISCONTIGUOUS(masks)) {
+        PyErr_SetString(PyExc_ValueError, "Masks must be contiguous");
+        return NULL;
+    }
+    if (PyArray_NDIM(masks) != 1) {
+        PyErr_SetString(PyExc_ValueError, "Masks must be 1D");
+        return NULL;
+    }
+
+    PyObject* final_obs = PyTuple_GetItem(args, 6);
+    PyArrayObject* final_observations = (PyArrayObject*)final_obs;
+    if (final_obs != Py_None) {
+        if (!PyObject_TypeCheck(final_obs, &PyArray_Type)) {
+            PyErr_SetString(PyExc_TypeError, "Final observations must be a NumPy array or None");
+            return NULL;
+        }
+        if (!PyArray_ISCONTIGUOUS(final_observations)) {
+            PyErr_SetString(PyExc_ValueError, "Final observations must be contiguous");
+            return NULL;
+        }
+    }
+
     // If kwargs is NULL, create a new dictionary
     if (kwargs == NULL) {
         kwargs = PyDict_New();
     } else {
-        Py_INCREF(kwargs);  // We need to increment the reference since we'll be modifying it
+        Py_INCREF(kwargs);
     }
 
     for (int i = 0; i < num_envs; i++) {
@@ -414,25 +469,17 @@ static PyObject* vec_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         // // Make sure the log is initialized to 0
         memset(&env->log, 0, sizeof(Log));
         
-        env->observations = (void*)((char*)PyArray_DATA(observations) + i*PyArray_STRIDE(observations, 0));
-        env->actions = (void*)((char*)PyArray_DATA(actions) + i*PyArray_STRIDE(actions, 0));
-        env->rewards = (void*)((char*)PyArray_DATA(rewards) + i*PyArray_STRIDE(rewards, 0));
-        env->terminals = (void*)((char*)PyArray_DATA(terminals) + i*PyArray_STRIDE(terminals, 0));
-        env->truncations = (void*)((char*)PyArray_DATA(truncations) + i*PyArray_STRIDE(truncations, 0));
-
-        // Assumes each process has the same number of environments
-        int env_seed = i + seed*vec->num_envs;
-        srand(env_seed);
- 
-        // Add the seed to kwargs for this environment
-        PyObject* py_seed = PyLong_FromLong(env_seed);
-        if (PyDict_SetItemString(kwargs, "seed", py_seed) < 0) {
-            PyErr_SetString(PyExc_RuntimeError, "Failed to set seed in kwargs");
-            Py_DECREF(py_seed);
-            Py_DECREF(kwargs);
-            return NULL;
+        env->observations = (void*)((char*)PyArray_DATA(observations) + i*(PyArray_NBYTES(observations)/num_envs));
+        env->actions = (void*)((char*)PyArray_DATA(actions) + i*(PyArray_NBYTES(actions)/num_envs));
+        env->rewards = (void*)((char*)PyArray_DATA(rewards) + i*(PyArray_NBYTES(rewards)/num_envs));
+        env->terminals = (void*)((char*)PyArray_DATA(terminals) + i*(PyArray_NBYTES(terminals)/num_envs));
+        env->truncations = (void*)((char*)PyArray_DATA(truncations) + i*(PyArray_NBYTES(truncations)/num_envs));
+        env->masks = (void*)((char*)PyArray_DATA(masks) + i*(PyArray_NBYTES(masks)/num_envs));
+        if (final_obs != Py_None) {
+            env->final_observations = (void*)((char*)PyArray_DATA(final_observations) + i*(PyArray_NBYTES(final_observations)/num_envs));
         }
-        Py_DECREF(py_seed);
+
+        my_seed(env, 1 + seed*num_envs + i);
 
         PyObject* empty_args = PyTuple_New(0);
         my_init(env, empty_args, kwargs);
@@ -491,15 +538,16 @@ static PyObject* vec_reset(PyObject* self, PyObject* args) {
     }
 
     PyObject* seed_arg = PyTuple_GetItem(args, 1);
-    if (!PyObject_TypeCheck(seed_arg, &PyLong_Type)) {
-        PyErr_SetString(PyExc_TypeError, "seed must be an integer");
+    if (seed_arg != Py_None && !PyObject_TypeCheck(seed_arg, &PyLong_Type)) {
+        PyErr_SetString(PyExc_TypeError, "seed must be an integer or None");
         return NULL;
     }
-    int seed = PyLong_AsLong(seed_arg);
+    uint64_t seed = seed_arg == Py_None ? 0 : PyLong_AsLongLong(seed_arg);
  
     for (int i = 0; i < vec->num_envs; i++) {
-        // Assumes each process has the same number of environments
-        srand(i + seed*vec->num_envs);
+        if (seed_arg != Py_None) {
+            my_seed(vec->envs[i], 1 + seed*vec->num_envs + i);
+        }
         c_reset(vec->envs[i]);
     }
     Py_RETURN_NONE;
@@ -642,7 +690,7 @@ static double unpack(PyObject* kwargs, char* key) {
 
 // Method table
 static PyMethodDef methods[] = {
-    {"env_init", (PyCFunction)env_init, METH_VARARGS | METH_KEYWORDS, "Init environment with observation, action, reward, terminal, truncation arrays"},
+    {"env_init", (PyCFunction)env_init, METH_VARARGS | METH_KEYWORDS, "Init environment with observation, action, reward, terminal, truncation, mask, final observation arrays"},
     {"env_reset", env_reset, METH_VARARGS, "Reset the environment"},
     {"env_step", env_step, METH_VARARGS, "Step the environment"},
     {"env_render", env_render, METH_VARARGS, "Render the environment"},

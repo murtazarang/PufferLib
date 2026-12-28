@@ -55,6 +55,9 @@ typedef struct {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    char* final_observations;
+    unsigned int rng;
     Log log;
 
     int grid_size;

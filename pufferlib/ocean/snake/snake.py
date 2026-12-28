@@ -52,14 +52,18 @@ class Snake(pufferlib.PufferEnv):
             rew_slice = self.rewards[offset:offset+ns]
             term_slice = self.terminals[offset:offset+ns]
             trunc_slice = self.truncations[offset:offset+ns]
-            # Seed each env uniquely: i + seed * num_envs
-            env_seed = i + seed * num_envs
+            mask_slice = self.masks[offset:offset+ns]
+            final_obs_slice = None if self.final_observations is None else self.final_observations[offset:offset+ns]
+            # Seed each env uniquely: 1 + seed*num_envs + i
+            env_seed = 1 + seed*num_envs + i
             env_id = binding.env_init(
                 obs_slice, 
                 act_slice, 
                 rew_slice, 
                 term_slice, 
                 trunc_slice,
+                mask_slice,
+                final_obs_slice,
                 env_seed,
                 width=width[i], 
                 height=height[i],
@@ -79,10 +83,7 @@ class Snake(pufferlib.PufferEnv):
  
     def reset(self, seed=None):
         self.tick = 0
-        if seed is None:
-            binding.vec_reset(self.c_envs, 0)
-        else:
-            binding.vec_reset(self.c_envs, seed)
+        binding.vec_reset(self.c_envs, seed)
         return self.observations, []
 
     def step(self, actions):

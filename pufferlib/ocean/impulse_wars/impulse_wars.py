@@ -99,6 +99,8 @@ class ImpulseWars(pufferlib.PufferEnv):
             self.rewards,
             self.terminals,
             self.truncations,
+            self.masks,
+            self.final_observations,
             num_envs,
             seed,
             num_drones=num_drones,
@@ -124,10 +126,7 @@ class ImpulseWars(pufferlib.PufferEnv):
 
     def reset(self, seed=None):
         self.tick = 0
-        if seed is None:
-            binding.vec_reset(self.c_envs, 0)
-        else:
-            binding.vec_reset(self.c_envs, seed)
+        binding.vec_reset(self.c_envs, seed)
         return self.observations, []
 
     def step(self, actions):

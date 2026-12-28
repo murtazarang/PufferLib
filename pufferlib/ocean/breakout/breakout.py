@@ -36,7 +36,8 @@ class Breakout(pufferlib.PufferEnv):
             self.actions = self.actions.astype(np.float32)
             
         self.c_envs = binding.vec_init(self.observations, self.actions, self.rewards,
-            self.terminals, self.truncations, num_envs, seed, frameskip=frameskip,
+            self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed, frameskip=frameskip,
             width=width, height=height, paddle_width=paddle_width,
             paddle_height=paddle_height, ball_width=ball_width,
             ball_height=ball_height, brick_width=brick_width,
@@ -46,7 +47,7 @@ class Breakout(pufferlib.PufferEnv):
             continuous=continuous
         )
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         self.tick = 0
         return self.observations, []

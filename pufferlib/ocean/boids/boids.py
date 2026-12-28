@@ -55,7 +55,9 @@ class Boids(pufferlib.PufferEnv):
                 self.rewards[env_num*num_boids:(env_num+1)*num_boids],
                 self.terminals[env_num*num_boids:(env_num+1)*num_boids],
                 self.truncations[env_num*num_boids:(env_num+1)*num_boids],
-                seed,
+                self.masks[env_num*num_boids:(env_num+1)*num_boids],
+                None if self.final_observations is None else self.final_observations[env_num*num_boids:(env_num+1)*num_boids],
+                1 + seed*num_envs + env_num,
                 num_boids=num_boids,
                 report_interval=self.report_interval,
                 margin_turn_factor=margin_turn_factor,
@@ -66,7 +68,7 @@ class Boids(pufferlib.PufferEnv):
         
         self.c_envs = binding.vectorize(*c_envs)
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         self.tick = 0
         binding.vec_reset(self.c_envs, seed)
         return self.observations, []

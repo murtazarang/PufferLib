@@ -62,6 +62,8 @@ typedef struct WhiskerRacer {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
     int i;
 
     int debug;

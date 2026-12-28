@@ -35,6 +35,9 @@ struct Cartpole {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     Log log;
     Client* client;
     float x;

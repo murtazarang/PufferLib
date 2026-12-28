@@ -37,7 +37,9 @@ class Moba(pufferlib.PufferEnv):
                 self.rewards[i*players:(i+1)*players],
                 self.terminals[i*players:(i+1)*players],
                 self.truncations[i*players:(i+1)*players],
-                i + seed*num_envs,
+                self.masks[i*players:(i+1)*players],
+                None if self.final_observations is None else self.final_observations[i*players:(i+1)*players],
+                1 + seed*num_envs + i,
                 vision_range=vision_range,
                 agent_speed=agent_speed,
                 discretize=discretize,
@@ -52,7 +54,7 @@ class Moba(pufferlib.PufferEnv):
 
         self.c_envs = binding.vectorize(*c_envs)
  
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         self.tick = 0
         return self.observations, []

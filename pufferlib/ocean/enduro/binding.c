@@ -10,14 +10,9 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->car_height = unpack(kwargs, "car_height");
     env->max_enemies = unpack(kwargs, "max_enemies");
     env->continuous = unpack(kwargs, "continuous");
+    env->seed = env->rng;
+    env->rng_state = env->rng;
 
-    PyObject* seed_val = PyDict_GetItemString(kwargs, "seed");
-    if (seed_val) {
-        env->seed = unpack(kwargs, "seed");
-        // Initialize the RNG state with the seed
-        env->rng_state = env->seed;
-    }
-    
     return 0;
 }
 

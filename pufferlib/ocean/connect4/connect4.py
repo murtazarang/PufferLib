@@ -25,14 +25,12 @@ class Connect4(pufferlib.PufferEnv):
 
         super().__init__(buf=buf)
         self.c_envs = binding.vec_init(self.observations, self.actions, self.rewards,
-            self.terminals, self.truncations, num_envs, seed)
+            self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed)
 
     def reset(self, seed=None):
         self.tick = 0
-        if seed is None:
-            binding.vec_reset(self.c_envs, 0)
-        else:
-            binding.vec_reset(self.c_envs, seed)
+        binding.vec_reset(self.c_envs, seed)
         return self.observations, []
 
     def step(self, actions):

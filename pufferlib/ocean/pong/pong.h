@@ -22,6 +22,9 @@ struct Pong {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     float paddle_yl;
     float paddle_yr;
     float ball_x;

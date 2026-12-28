@@ -357,6 +357,9 @@ struct MOBA {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    unsigned char* final_observations;
+    unsigned int rng;
     Entity* entities;
     Reward* reward_components;
     Log log;
@@ -376,7 +379,7 @@ struct MOBA {
     Entity* scanned_targets[256][121];
     skill skills[10][3];
 
-    CachedRNG *rng;
+    CachedRNG *cached_rng;
 };
 
 void add_log(MOBA* env, int radiant_victory, int dire_victory) {
@@ -429,8 +432,8 @@ void c_close(MOBA* env) {
     free(env->map->grid);
     free(env->map);
     free(env->orig_grid);
-    free(env->rng->rng);
-    free(env->rng);
+    free(env->cached_rng->rng);
+    free(env->cached_rng);
 }
 
 void free_allocated_moba(MOBA* env) {
@@ -608,8 +611,8 @@ int move_towards(MOBA* env, Entity* entity, int y_dst, int x_dst, float speed) {
     if (move_to(env->map, entity, y_dst, x_dst) == 0)
         return 0;
 
-    float jitter_x = fast_rng(env->rng);
-    float jitter_y = fast_rng(env->rng);
+    float jitter_x = fast_rng(env->cached_rng);
+    float jitter_y = fast_rng(env->cached_rng);
     return move_to(env->map, entity, entity->y + jitter_y, entity->x + jitter_x);
 }
 
@@ -1612,12 +1615,12 @@ void init_moba(MOBA* env, unsigned char* game_map_npy) {
         env->scanned_targets[i][1] = NULL;
     }
 
-    env->rng = (CachedRNG*)calloc(1, sizeof(CachedRNG));
-    env->rng->rng_n = 10000;
-    env->rng->rng_idx = 0;
-    env->rng->rng = calloc(env->rng->rng_n, sizeof(float));
-    for (int i = 0; i < env->rng->rng_n; i++)
-        env->rng->rng[i] = -1+2*((float)rand())/(float)RAND_MAX;
+    env->cached_rng = (CachedRNG*)calloc(1, sizeof(CachedRNG));
+    env->cached_rng->rng_n = 10000;
+    env->cached_rng->rng_idx = 0;
+    env->cached_rng->rng = calloc(env->cached_rng->rng_n, sizeof(float));
+    for (int i = 0; i < env->cached_rng->rng_n; i++)
+        env->cached_rng->rng[i] = -1+2*((float)rand())/(float)RAND_MAX;
 
     // Initialize Players
     Entity *player;

@@ -64,6 +64,9 @@ typedef struct {
   float *rewards;
   unsigned char *terminals;
   unsigned char *truncations;
+  unsigned char *masks;
+  float *final_observations;
+  unsigned int rng;
   int size;
   Vector2 player_position;
   Vector2 player_vel;

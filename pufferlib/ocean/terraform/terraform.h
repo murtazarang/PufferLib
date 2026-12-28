@@ -81,6 +81,9 @@ typedef struct Terraform {
     float* returns;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     int size;
     int tick;
     float* orig_map;

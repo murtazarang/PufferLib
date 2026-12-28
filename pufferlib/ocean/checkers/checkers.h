@@ -34,6 +34,9 @@ typedef struct {
   float *rewards;
   unsigned char *terminals;
   unsigned char *truncations;
+  unsigned char *masks;
+  unsigned char *final_observations;
+  unsigned int rng;
   int size;
   int tick;
   int current_player;

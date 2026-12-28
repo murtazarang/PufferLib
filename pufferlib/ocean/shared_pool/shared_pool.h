@@ -103,6 +103,8 @@ struct CCpr {
   unsigned char *terminals;
   unsigned char *truncations;
   unsigned char *masks;
+  unsigned char *final_observations;
+  unsigned int rng;
 
   Agent *agents;
 

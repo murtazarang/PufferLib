@@ -157,6 +157,9 @@ struct CTowerClimb {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    unsigned char* final_observations;
+    unsigned int rng;
     Log log;
     Log buffer;
     float score;

@@ -8,7 +8,7 @@ import inspect
 
 import pufferlib
 import pufferlib.spaces
-from pufferlib.spaces import Discrete, Tuple, Dict
+from pufferlib.spaces import Discrete, MultiBinary, Tuple, Dict
 
 def emulate(struct, sample):
     if isinstance(sample, dict):
@@ -51,8 +51,11 @@ def _nativize(struct, space):
         return struct
 
 def nativize(arr, space, struct_dtype):
-    struct = np.asarray(arr).view(struct_dtype)[0]
-    return _nativize(struct, space)
+    arr = np.asarray(arr).ravel()
+    if isinstance(space, MultiBinary):
+        return arr
+
+    return _nativize(arr.view(struct_dtype)[0], space)
 
 # TODO: Uncomment?
 '''
@@ -76,19 +79,21 @@ def get_dtype_bounds(dtype):
         raise ValueError(f"Unsupported dtype: {dtype}")
 
 
-def dtype_from_space(space):
+def dtype_from_space(space, binary=None):
     if isinstance(space, pufferlib.spaces.Tuple):
         dtype = []
         for i, elem in enumerate(space):
-            dtype.append((f'f{i}', dtype_from_space(elem)))
+            dtype.append((f'f{i}', dtype_from_space(elem, binary)))
     elif isinstance(space, pufferlib.spaces.Dict):
         dtype = []
         for k, value in space.items():
-            dtype.append((k, dtype_from_space(value)))
+            dtype.append((k, dtype_from_space(value, binary)))
     elif isinstance(space, (pufferlib.spaces.Discrete)):
         dtype = (np.int32, ())
     elif isinstance(space, (pufferlib.spaces.MultiDiscrete)):
         dtype = (np.int32, (len(space.nvec),))
+    elif binary and isinstance(space, pufferlib.spaces.MultiBinary):
+        dtype = (binary, space.shape)
     else:
         dtype = (space.dtype, space.shape)
 
@@ -132,9 +137,17 @@ def emulate_action_space(space):
     elif isinstance(space, (pufferlib.spaces.Discrete, pufferlib.spaces.MultiDiscrete)):
         return space, np.int32
 
-    emulated_dtype = dtype_from_space(space)
-    leaves = flatten_space(space)
-    emulated_space = gymnasium.spaces.MultiDiscrete([e.n for e in leaves])
+    emulated_dtype = dtype_from_space(space, binary=np.int32)
+    sizes = []
+    for e in flatten_space(space):
+        if isinstance(e, pufferlib.spaces.MultiDiscrete):
+            sizes.extend(e.nvec)
+        elif isinstance(e, pufferlib.spaces.MultiBinary):
+            sizes.extend([2] * e.n)
+        else:
+            sizes.append(e.n)
+
+    emulated_space = gymnasium.spaces.MultiDiscrete(sizes)
     return emulated_space, emulated_dtype
 
 def space_layout(space):
@@ -251,18 +264,26 @@ class GymnasiumPufferEnv(gymnasium.Env):
 
         ob, reward, done, truncated, info = self.env.step(action)
 
-
         if self.is_obs_emulated:
             emulate(self.obs_struct, ob)
         else:
             self.observations[:] = ob
 
+        if done or truncated:
+            if self.final_observations is not None:
+                self.final_observations[:] = self.observations
+
+            # Same-step reset, as native envs
+            ob, _ = self.env.reset()
+            if self.is_obs_emulated:
+                emulate(self.obs_struct, ob)
+            else:
+                self.observations[:] = ob
+
         self.rewards[0] = reward
         self.terminals[0] = done
-        self.truncations[0] = truncated
+        self.truncations[0] = truncated and not done
         self.masks[0] = True
-                  
-        self.done = done or truncated
         return self.observations, reward, done, truncated, info
 
     def render(self):
@@ -275,7 +296,6 @@ class PettingZooPufferEnv:
     def __init__(self, env=None, env_creator=None, env_args=[], env_kwargs={}, buf=None, seed=0):
         self.env = make_object(env, env_creator, env_args, env_kwargs)
         self.initialized = False
-        self.all_done = True
 
         self.is_observation_checked = False
         self.is_action_checked = False
@@ -351,7 +371,7 @@ class PettingZooPufferEnv:
 
     @property
     def done(self):
-        return len(self.agents) == 0 or self.all_done
+        return len(self.agents) == 0
 
     def observation_space(self, agent):
         '''Returns the observation space for a single agent'''
@@ -367,40 +387,41 @@ class PettingZooPufferEnv:
 
         return self.single_action_space
 
+    def write_row(self, i, obs):
+        agent = self.possible_agents[i]
+        if agent not in obs or agent in self.ended:
+            self.observations[i] = 0
+            return
+
+        if self.is_obs_emulated:
+            emulate(self.obs_struct[i], obs[agent])
+        else:
+            self.observations[i] = obs[agent]
+        if self.is_atn_padded:
+            self.obs_masks[i] = self.action_masks[i]
+
     def reset(self, seed=None):
         if not self.initialized:
             self.dict_obs = {agent: self.observations[i] for i, agent in enumerate(self.possible_agents)}
 
         self.initialized = True
-        self.all_done = False
-        self.mask = {k: False for k in self.possible_agents}
 
         obs, info = self.env.reset(seed=seed)
+        self.ended = set()
+        self.in_row = set(obs)
 
         if not self.is_observation_checked:
             for k, ob in obs.items():
                 self.is_observation_checked = check_space(
                     ob, self.env.observation_space(k))
 
-        # Call user featurizer and flatten the observations
-        self.observations[:] = 0
-        for i, agent in enumerate(self.possible_agents):
-            if agent not in obs:
-                continue
-
-            ob = obs[agent]
-            self.mask[agent] = True
-            if self.is_obs_emulated:
-                emulate(self.obs_struct[i], ob)
-            else:
-                self.observations[i] = ob
-            if self.is_atn_padded:
-                self.obs_masks[i] = self.action_masks[i]
+        for i in range(self.num_agents):
+            self.write_row(i, obs)
 
         self.rewards[:] = 0
         self.terminals[:] = False
         self.truncations[:] = False
-        self.masks[:] = True
+        self.masks[:] = [agent in obs for agent in self.possible_agents]
         return self.dict_obs, key_first(info, self.possible_agents)
 
     def step(self, actions):
@@ -434,7 +455,7 @@ class PettingZooPufferEnv:
             if agent not in self.possible_agents:
                 raise pufferlib.InvalidAgentError(agent, self.agents)
 
-            if agent not in self.agents:
+            if agent not in self.in_row:
                 continue
 
             if self.is_atn_emulated:
@@ -449,39 +470,31 @@ class PettingZooPufferEnv:
         obs, rewards, dones, truncateds, infos = self.env.step(unpacked_actions)
         # TODO: Can add this assert once NMMO Horizon is ported to puffer
         # assert all(dones.values()) == (len(self.env.agents) == 0)
-        self.mask = {k: False for k in self.possible_agents}
-        self.rewards[:] = 0
-        self.terminals[:] = True
-        self.truncations[:] = False
         for i, agent in enumerate(self.possible_agents):
-            # TODO: negative padding buf
-            if agent not in obs:
-                self.observations[i] = 0
-                self.rewards[i] = 0
-                self.terminals[i] = True
-                self.truncations[i] = False
-                self.masks[i] = False
-                continue
+            self.write_row(i, obs)
+            acted = agent in unpacked_actions
+            self.masks[i] = acted
+            self.rewards[i] = rewards[agent] if acted else 0
+            self.terminals[i] = acted and dones[agent]
+            self.truncations[i] = acted and truncateds[agent] and not dones[agent]
+            if self.terminals[i] or self.truncations[i]:
+                if self.final_observations is not None:
+                    self.final_observations[i] = self.observations[i]
+                self.ended.add(agent)
 
-            ob = obs[agent] 
-            self.mask[agent] = True
-            if self.is_obs_emulated:
-                emulate(self.obs_struct[i], ob)
-            else:
-                self.observations[i] = ob
-            if self.is_atn_padded:
-                self.obs_masks[i] = self.action_masks[i]
-
-            self.rewards[i] = rewards[agent]
-            self.terminals[i] = dones[agent]
-            self.truncations[i] = truncateds[agent]
-            self.masks[i] = True
-     
-        self.all_done = all(dones.values()) or all(truncateds.values())
         rewards = pad_agent_data(rewards, self.possible_agents, 0)
         dones = pad_agent_data(dones, self.possible_agents, True) # You changed this from false to match api test... is this correct?
         truncateds = pad_agent_data(truncateds, self.possible_agents, False)
-        return self.dict_obs, rewards, dones, truncateds, key_first(infos, self.possible_agents)
+        infos = key_first(infos, self.possible_agents)
+
+        if self.ended.issuperset(self.agents):
+            obs, _ = self.env.reset()
+            self.ended = set()
+            for i in range(self.num_agents):
+                self.write_row(i, obs)
+
+        self.in_row = obs.keys() - self.ended
+        return self.dict_obs, rewards, dones, truncateds, infos
 
     def render(self):
         return self.env.render()

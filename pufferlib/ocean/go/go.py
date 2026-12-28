@@ -42,7 +42,8 @@ class Go(pufferlib.PufferEnv):
         super().__init__(buf=buf)
         height = 64*(grid_size+1)
         self.c_envs = binding.vec_init(self.observations, self.actions, self.rewards,
-            self.terminals, self.truncations, num_envs, seed, width=width, height=height, grid_size=grid_size,
+            self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed, width=width, height=height, grid_size=grid_size,
             board_width=board_width, board_height=board_height, grid_square_size=grid_square_size,
             moves_made=moves_made, komi=komi, score=score, last_capture_position=last_capture_position,
             reward_move_pass=reward_move_pass, reward_move_invalid=reward_move_invalid,

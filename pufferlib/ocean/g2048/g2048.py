@@ -30,7 +30,8 @@ class G2048(pufferlib.PufferEnv):
         super().__init__(buf)
         self.c_envs = binding.vec_init(
             self.observations, self.actions, self.rewards,
-            self.terminals, self.truncations, num_envs, seed,
+            self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed,
             can_go_over_65536 = self.can_go_over_65536,
             reward_scaler = self.reward_scaler,
             endgame_env_prob = self.endgame_env_prob,
@@ -40,7 +41,7 @@ class G2048(pufferlib.PufferEnv):
             use_sparse_reward = self.use_sparse_reward
         )
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         self.tick = 0
         return self.observations, []

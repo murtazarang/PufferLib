@@ -2,7 +2,9 @@
 
 from pdb import set_trace as T
 
+import atexit
 import numpy as np
+import pickle
 import time
 import psutil
 
@@ -10,6 +12,7 @@ from pufferlib.emulation import GymnasiumPufferEnv, PettingZooPufferEnv
 from pufferlib import PufferEnv, set_buffers
 import pufferlib.spaces
 import gymnasium
+from gymnasium.vector.utils import CloudpickleWrapper
 
 RESET = 0
 STEP = 1
@@ -18,6 +21,8 @@ RECV = 3
 CLOSE = 4
 MAIN = 5
 INFO = 6
+
+CLOSE_TIMEOUT = 5
 
 def recv_precheck(vecenv):
     if vecenv.flag != RECV:
@@ -38,6 +43,12 @@ def send_precheck(vecenv, actions):
     vecenv.flag = RECV
     return actions
 
+def clear_buffers(vecenv):
+    vecenv.rewards[:] = 0
+    vecenv.terminals[:] = False
+    vecenv.truncations[:] = False
+    vecenv.masks[:] = True
+
 def reset(vecenv, seed=42):
     vecenv.async_reset(seed)
     obs, rewards, terminals, truncations, infos, env_ids, masks = vecenv.recv()
@@ -57,7 +68,8 @@ class Serial:
     def num_envs(self):
         return self.agents_per_batch
  
-    def __init__(self, env_creators, env_args, env_kwargs, num_envs, buf=None, seed=0, **kwargs):
+    def __init__(self, env_creators, env_args, env_kwargs, num_envs, buf=None, seed=0,
+            instances=None, first_instance=0, compute_final_obs=False, **kwargs):
         self.driver_env = env_creators[0](*env_args[0], **env_kwargs[0])
         self.agents_per_batch = self.driver_env.num_agents * num_envs
         self.num_agents = self.agents_per_batch
@@ -66,9 +78,14 @@ class Serial:
         self.single_action_space = self.driver_env.single_action_space
         self.action_space = pufferlib.spaces.joint_space(self.single_action_space, self.agents_per_batch)
         self.observation_space = pufferlib.spaces.joint_space(self.single_observation_space, self.agents_per_batch)
+        self.driver_env.close()
 
+        self.instances = num_envs if instances is None else instances
+        self.first_seed = first_instance + (not isinstance(self.driver_env, PufferEnv))
 
         set_buffers(self, buf)
+        if compute_final_obs:
+            self.final_observations = np.zeros_like(self.observations)
 
         self.envs = []
         ptr = 0
@@ -80,10 +97,12 @@ class Serial:
                 terminals=self.terminals[ptr:end],
                 truncations=self.truncations[ptr:end],
                 masks=self.masks[ptr:end],
-                actions=self.actions[ptr:end]
+                actions=self.actions[ptr:end],
+                final_observations=None if self.final_observations is None
+                    else self.final_observations[ptr:end],
             )
             ptr = end
-            seed_i = seed + i if seed is not None else None
+            seed_i = seed*self.instances + self.first_seed + i
             env = env_creators[i](*env_args[i], buf=buf_i, seed=seed_i, **env_kwargs[i])
             self.envs.append(env)
 
@@ -115,32 +134,36 @@ class Serial:
                 del infos[k]
 
     def async_reset(self, seed=None):
+        if self.flag == RESET and seed is None:
+            seed = 0
+
         self.flag = RECV
+        clear_buffers(self)
         infos = []
         for i, env in enumerate(self.envs):
             if seed is None:
-                ob, i = env.reset()
+                ob, info = env.reset()
             else:
-                ob, i = env.reset(seed=seed+i)
+                ob, info = env.reset(seed=seed*self.instances + self.first_seed + i)
                
-            if isinstance(i, list):
-                infos.extend(i)
+            if isinstance(info, list):
+                infos.extend(info)
             else:
-                infos.append(i)
+                infos.append(info)
 
         self.infos = infos
         self._avg_infos()
 
     def send(self, actions):
-        if not actions.flags.contiguous:
-            actions = np.ascontiguousarray(actions)
-
         actions = send_precheck(self, actions)
+        if actions is not self.actions:
+            self.actions[:] = actions
+
         rewards, dones, truncateds, self.infos = [], [], [], []
         ptr = 0
         for idx, env in enumerate(self.envs):
             end = ptr + self.agents_per_env[idx]
-            atns = actions[ptr:end]
+            atns = self.actions[ptr:end]
             if env.done:
                 o, i = env.reset()
             else:
@@ -169,8 +192,10 @@ class Serial:
         for env in self.envs:
             env.close()
 
-def _worker_process(env_creators, env_args, env_kwargs, obs_shape, obs_dtype, atn_shape, atn_dtype,
+def _worker_process(work, obs_shape, obs_dtype, atn_shape, atn_dtype,
         num_envs, num_agents, num_workers, worker_idx, send_pipe, recv_pipe, shm, is_native, seed):
+
+    env_creators, env_args, env_kwargs = work.fn
 
     # Environments read and write directly to shared memory
     shape = (num_workers, num_envs*num_agents)
@@ -184,13 +209,17 @@ def _worker_process(env_creators, env_args, env_kwargs, obs_shape, obs_dtype, at
         truncations=np.ndarray(shape, dtype=bool, buffer=shm['truncateds'])[worker_idx],
         masks=np.ndarray(shape, dtype=bool, buffer=shm['masks'])[worker_idx],
         actions=atn_arr,
+        final_observations=np.ndarray((*shape, *obs_shape), dtype=obs_dtype,
+            buffer=shm['final_observations'])[worker_idx] if 'final_observations' in shm else None,
     )
     buf['masks'][:] = True
 
-    if is_native and num_envs == 1:
-        envs = env_creators[0](*env_args[0], **env_kwargs[0], buf=buf, seed=seed)
+    is_single = is_native and num_envs == 1
+    if is_single:
+        envs = env_creators[0](*env_args[0], **env_kwargs[0], buf=buf, seed=seed*num_workers + worker_idx)
     else:
-        envs = Serial(env_creators, env_args, env_kwargs, num_envs, buf=buf, seed=seed*num_envs)
+        envs = Serial(env_creators, env_args, env_kwargs, num_envs, buf=buf, seed=seed,
+            instances=num_workers*num_envs, first_instance=worker_idx*num_envs)
 
     semaphores=np.ndarray(num_workers, dtype=np.uint8, buffer=shm['semaphores'])
     notify=np.ndarray(num_workers, dtype=bool, buffer=shm['notify'])
@@ -209,17 +238,22 @@ def _worker_process(env_creators, env_args, env_kwargs, obs_shape, obs_dtype, at
         start = time.time()
         if sem == RESET:
             seed = recv_pipe.recv()
+            if is_single:
+                clear_buffers(envs)
+                if seed is not None:
+                    seed = seed*num_workers + worker_idx
+
             _, infos = envs.reset(seed=seed)
         elif sem == STEP:
             _, _, _, _, infos = envs.step(atn_arr)
         elif sem == CLOSE:
             envs.close()
-            send_pipe.send(None)
             break
 
         if infos:
+            infos = pickle.dumps(infos)
             semaphores[worker_idx] = INFO
-            send_pipe.send(infos)
+            send_pipe.send_bytes(infos)
         else:
             semaphores[worker_idx] = MAIN
 
@@ -237,7 +271,8 @@ class Multiprocessing:
  
     def __init__(self, env_creators, env_args, env_kwargs,
             num_envs, num_workers=None, batch_size=None,
-            zero_copy=True, sync_traj=True, overwork=False, seed=0, **kwargs):
+            zero_copy=True, sync_traj=True, overwork=False, seed=0,
+            compute_final_obs=False, **kwargs):
         if batch_size is None:
             batch_size = num_envs
         if num_workers is None:
@@ -294,9 +329,7 @@ class Multiprocessing:
         self.observation_space = pufferlib.spaces.joint_space(self.single_observation_space, self.agents_per_batch)
         self.agent_ids = np.arange(num_agents).reshape(num_workers, agents_per_worker)
 
-        from multiprocessing import RawArray, set_start_method
-        # Mac breaks without setting fork... but setting it breaks sweeps on 2nd run
-        #set_start_method('fork')
+        from multiprocessing import RawArray, get_context
         self.shm = dict(
             observations=RawArray(obs_ctype, num_agents * int(np.prod(obs_shape))),
             actions=RawArray(atn_ctype, num_agents * int(np.prod(atn_shape))),
@@ -324,23 +357,30 @@ class Multiprocessing:
         )
         self.buf['semaphores'][:] = MAIN 
 
-        from multiprocessing import Pipe, Process
-        self.send_pipes, w_recv_pipes = zip(*[Pipe() for _ in range(num_workers)])
-        w_send_pipes, self.recv_pipes = zip(*[Pipe() for _ in range(num_workers)])
+        self.final_observations = None
+        if compute_final_obs:
+            self.shm['final_observations'] = RawArray(obs_ctype, num_agents * int(np.prod(obs_shape)))
+            self.buf['final_observations'] = np.ndarray((*shape, *obs_shape),
+                dtype=obs_dtype, buffer=self.shm['final_observations'])
+            self.final_observations = self.buf['final_observations'][
+                :self.workers_per_batch].reshape(self.obs_batch_shape)
+
+        ctx = get_context('spawn')
+        self.send_pipes, w_recv_pipes = zip(*[ctx.Pipe() for _ in range(num_workers)])
+        w_send_pipes, self.recv_pipes = zip(*[ctx.Pipe() for _ in range(num_workers)])
         self.recv_pipe_dict = {p: i for i, p in enumerate(self.recv_pipes)}
 
         self.processes = []
         for i in range(num_workers):
             start = i * envs_per_worker
             end = start + envs_per_worker
-            seed_i = seed + i if seed is not None else None
-            p = Process(
+            work = CloudpickleWrapper((env_creators[start:end], env_args[start:end], env_kwargs[start:end]))
+            p = ctx.Process(
                 target=_worker_process,
-                args=(env_creators[start:end], env_args[start:end],
-                    env_kwargs[start:end], obs_shape, obs_dtype,
+                args=(work, obs_shape, obs_dtype,
                     atn_shape, atn_dtype, envs_per_worker, driver_env.num_agents,
                     num_workers, i, w_send_pipes[i], w_recv_pipes[i],
-                    self.shm, is_native, seed_i)
+                    self.shm, is_native, seed)
             )
             p.start()
             self.processes.append(p)
@@ -352,9 +392,16 @@ class Multiprocessing:
 
         self.ready_workers = []
         self.waiting_workers = []
+        atexit.register(self.close)
+
+    def _check_workers(self):
+        for i, p in enumerate(self.processes):
+            if p.exitcode is not None and self.buf['semaphores'][i] < MAIN:
+                raise RuntimeError(f'Worker {i} died with exit code {p.exitcode}')
 
     def recv(self):
         recv_precheck(self)
+        polls = 0
         while True:
             # Bandaid patch for new experience buffer desync
             if self.sync_traj:
@@ -371,8 +418,14 @@ class Multiprocessing:
                 else:
                     self.waiting_workers.append(worker)
 
+            if sem < MAIN:
+                polls += 1
+                if polls % 1024 == 0:
+                    self._check_workers()
+
             if sem == INFO:
                 self.infos[worker] = self.recv_pipes[worker].recv()
+                self.buf['semaphores'][worker] = MAIN
 
             if not self.ready_workers:
                 continue
@@ -431,6 +484,8 @@ class Multiprocessing:
         r = buf['rewards'][w_slice].ravel()
         d = buf['terminals'][w_slice].ravel()
         t = buf['truncations'][w_slice].ravel()
+        if self.final_observations is not None:
+            self.final_observations = buf['final_observations'][w_slice].reshape(self.obs_batch_shape)
 
         infos = []
         for i in s_range:
@@ -452,15 +507,24 @@ class Multiprocessing:
         self.actions[idxs] = actions
         self.buf['semaphores'][idxs] = STEP
 
-    def async_reset(self, seed=0):
+    def async_reset(self, seed=None):
+        if self.flag == RESET and seed is None:
+            seed = 0
+
         # Flush any waiting workers
+        polls = 0
         while self.waiting_workers:
+            polls += 1
+            if polls % 1024 == 0:
+                self._check_workers()
+
             worker = self.waiting_workers.pop(0)
             sem = self.buf['semaphores'][worker]
             if sem >= MAIN:
                 self.ready_workers.append(worker)
                 if sem == INFO:
                     self.recv_pipes[worker].recv()
+                    self.buf['semaphores'][worker] = MAIN
             else:
                 self.waiting_workers.append(worker)
 
@@ -474,18 +538,36 @@ class Multiprocessing:
         self.infos = [[] for _ in range(self.num_workers)]
 
         self.buf['semaphores'][:] = RESET
+        self._check_workers()
         for i in range(self.num_workers):
-            start = i*self.envs_per_worker
-            end = (i+1)*self.envs_per_worker
-            self.send_pipes[i].send(seed+i)
+            self.send_pipes[i].send(seed)
 
     def notify(self):
         self.buf['notify'][:] = True
 
     def close(self):
-        self.driver_env.close()
+        atexit.unregister(self.close)
+        deadline = time.time() + CLOSE_TIMEOUT
+        sems = self.buf['semaphores']
+        running = list(range(self.num_workers))
+        while running and time.time() < deadline:
+            for i in running.copy():
+                if sems[i] == INFO:
+                    self.recv_pipes[i].recv()
+                if sems[i] >= MAIN:
+                    sems[i] = CLOSE
+                    running.remove(i)
+                elif not self.processes[i].is_alive():
+                    running.remove(i)
+            time.sleep(0.001)
+
         for p in self.processes:
-            p.terminate()
+            p.join(max(0, deadline - time.time()))
+            if p.is_alive():
+                p.terminate()
+                p.join()
+
+        self.driver_env.close()
 
 class Ray():
     '''Runs environments in parallel on multiple processes using Ray
@@ -700,12 +782,12 @@ def make(env_creator_or_creators, env_args=None, env_kwargs=None, backend=Puffer
 
     # Sanity check args
     for k in kwargs:
-        if k not in ['num_workers', 'batch_size', 'zero_copy', 'overwork', 'backend']:
+        if k not in ['num_workers', 'batch_size', 'zero_copy', 'overwork', 'backend', 'compute_final_obs']:
             raise pufferlib.APIUsageError(f'Invalid argument: {k}')
 
     # TODO: First step action space check
     
-    return backend(env_creators, env_args, env_kwargs, num_envs, **kwargs)
+    return backend(env_creators, env_args, env_kwargs, num_envs, seed=seed, **kwargs)
 
 def make_seeds(seed, num_envs):
     if isinstance(seed, int):

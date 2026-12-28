@@ -20,6 +20,9 @@ typedef struct {
     float* rewards;              // Required field
     unsigned char* terminals;    // Required field
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     int length;
     int goal;
     int tick;

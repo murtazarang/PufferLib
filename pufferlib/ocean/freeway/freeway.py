@@ -46,6 +46,8 @@ class Freeway(pufferlib.PufferEnv):
             self.rewards,
             self.terminals,
             self.truncations,
+            self.masks,
+            self.final_observations,
             num_envs,
             seed,
             frameskip=frameskip,
@@ -63,7 +65,7 @@ class Freeway(pufferlib.PufferEnv):
             use_dense_rewards=use_dense_rewards,
         )
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         self.tick = 0
         return self.observations, []

@@ -43,7 +43,8 @@ class Pacman(pufferlib.PufferEnv):
         super().__init__(buf)
 
         self.c_envs = binding.vec_init(self.observations, self.actions, self.rewards,
-            self.terminals, self.truncations, num_envs, seed,
+            self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed,
             randomize_starting_position = randomize_starting_position,
             min_start_timeout = min_start_timeout,
             max_start_timeout = max_start_timeout,

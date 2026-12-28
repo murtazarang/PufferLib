@@ -42,7 +42,9 @@ class Drone(pufferlib.PufferEnv):
                 self.rewards[i*num_drones:(i+1)*num_drones],
                 self.terminals[i*num_drones:(i+1)*num_drones],
                 self.truncations[i*num_drones:(i+1)*num_drones],
-                i,
+                self.masks[i*num_drones:(i+1)*num_drones],
+                None if self.final_observations is None else self.final_observations[i*num_drones:(i+1)*num_drones],
+                1 + seed*num_envs + i,
                 num_agents=num_drones,
                 max_rings=max_rings,
             ))

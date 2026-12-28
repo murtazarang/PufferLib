@@ -27,6 +27,7 @@ def set_buffers(env, buf=None):
         env.terminals = np.zeros(env.num_agents, dtype=bool)
         env.truncations = np.zeros(env.num_agents, dtype=bool)
         env.masks = np.ones(env.num_agents, dtype=bool)
+        env.final_observations = None
 
         # TODO: Major kerfuffle on inferring action space dtype. This needs some asserts?
         atn_space = pufferlib.spaces.joint_space(env.single_action_space, env.num_agents)
@@ -40,6 +41,7 @@ def set_buffers(env, buf=None):
         env.terminals = buf['terminals']
         env.truncations = buf['truncations']
         env.masks = buf['masks']
+        env.final_observations = buf['final_observations']
         env.actions = buf['actions']
 
 class PufferEnv:
@@ -96,7 +98,7 @@ class PufferEnv:
         raise NotImplementedError
 
     def close(self):
-        raise NotImplementedError
+        pass
 
     def async_reset(self, seed=None):
         _, self.infos = self.reset(seed)
@@ -365,7 +367,8 @@ class GymToGymnasium:
 
     def step(self, action):
         observation, reward, done, info = self.env.step(action)
-        return observation, reward, done, False, info
+        truncated = info.get('TimeLimit.truncated', False)
+        return observation, reward, done and not truncated, truncated, info
 
     def close(self):
         self.env.close()

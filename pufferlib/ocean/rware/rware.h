@@ -155,6 +155,9 @@ struct CRware {
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     Log* agent_logs;
     Log log;
     float* scores;

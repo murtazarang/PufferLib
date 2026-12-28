@@ -75,6 +75,9 @@ typedef struct Tetris {
 	float *rewards;
 	unsigned char *terminals;
 	unsigned char *truncations;
+	unsigned char *masks;
+	float *final_observations;
+	unsigned int rng;
 	int dim_obs;
 	int num_float_obs;
 

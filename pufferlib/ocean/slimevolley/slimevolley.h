@@ -393,6 +393,9 @@ typedef struct {
     float* rewards; // Required
     unsigned char* terminals; // Required. We don't yet have truncations as standard yet
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     int num_agents; // Number of agents being trained. Either 1 or 2. If 1, the first agent is trained and the second is a bot.
     float* bot_observations; // Optional, for bot control
     float* bot_actions; // Optional, for bot control

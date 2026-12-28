@@ -122,6 +122,9 @@ typedef struct PacmanEnv {
         float *rewards;
         char *terminals;
         char *truncations;
+        unsigned char *masks;
+        float *final_observations;
+        unsigned int rng;
         Log log;
 
         int step_count;

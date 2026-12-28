@@ -22,6 +22,8 @@ class Blastar(pufferlib.PufferEnv):
             self.rewards,
             self.terminals,
             self.truncations,
+            self.masks,
+            self.final_observations,
             num_envs,
             seed,
             num_obs=self.num_obs

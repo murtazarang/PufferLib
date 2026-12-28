@@ -6,6 +6,7 @@ static PyObject *get_consts(PyObject *self, PyObject *args);
 
 #define Env iwEnv
 #define MY_SHARED
+#define MY_SEED
 #define MY_METHODS {"get_consts", get_consts, METH_VARARGS, "Get constants"}
 
 #include "../env_binding.h"
@@ -88,13 +89,17 @@ static PyObject *my_shared(PyObject *self, PyObject *args, PyObject *kwargs) {
     return Py_None;
 }
 
+static void my_seed(iwEnv *e, uint64_t seed) {
+    e->randState = seed;
+}
+
 static int my_init(iwEnv *e, PyObject *args, PyObject *kwargs) {
     initEnv(
         e,
         (uint8_t)unpack(kwargs, "num_drones"),
         (uint8_t)unpack(kwargs, "num_agents"),
         (int8_t)unpack(kwargs, "map_idx"),
-        (uint64_t)unpack(kwargs, "seed"),
+        e->randState,
         (bool)unpack(kwargs, "enable_teams"),
         (bool)unpack(kwargs, "sitting_duck"),
         (bool)unpack(kwargs, "is_training"),

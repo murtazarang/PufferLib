@@ -24,12 +24,14 @@ class OnlyFish(pufferlib.PufferEnv):
                 self.rewards[i*num_agents:(i+1)*num_agents],
                 self.terminals[i*num_agents:(i+1)*num_agents],
                 self.truncations[i*num_agents:(i+1)*num_agents],
-                seed, num_agents=num_agents)
+                self.masks[i*num_agents:(i+1)*num_agents],
+                None if self.final_observations is None else self.final_observations[i*num_agents:(i+1)*num_agents],
+                1 + seed*num_envs + i, num_agents=num_agents)
             c_envs.append(c_env)
 
         self.c_envs = binding.vectorize(*c_envs)
 
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         return self.observations, []
 

@@ -103,6 +103,9 @@ struct Grid{
     float* rewards;
     unsigned char* terminals;
     unsigned char* truncations;
+    unsigned char* masks;
+    unsigned char* final_observations;
+    unsigned int rng;
 };
 
 void init_grid(Grid* env) {

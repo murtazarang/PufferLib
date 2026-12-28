@@ -50,6 +50,9 @@ typedef struct {
     float* rewards;
     unsigned char* terminals; // Not being used but is required by env_binding.h
     unsigned char* truncations;
+    unsigned char* masks;
+    float* final_observations;
+    unsigned int rng;
     Boid* boids;
     unsigned int num_boids;
     float margin_turn_factor;

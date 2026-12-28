@@ -61,6 +61,9 @@ typedef struct {
     float* rewards;                 // Required
     unsigned char* terminals;       // Required
     unsigned char* truncations;
+    unsigned char* masks;
+    unsigned char* final_observations;
+    unsigned int rng;
 
     bool can_go_over_65536;         // Set false for training, true for eval
     float reward_scaler;            // Pufferlib clips rew from -1 to 1, adjust the resulting rew accordingly

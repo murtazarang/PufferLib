@@ -22,7 +22,8 @@ class Grid(pufferlib.PufferEnv):
         self.float_actions = np.zeros_like(self.actions).astype(np.float32)
         self.c_state = binding.shared(num_maps=num_maps, max_size=max_size, size=map_size)
         self.c_envs = binding.vec_init(self.observations, self.float_actions,
-            self.rewards, self.terminals, self.truncations, num_envs, seed,
+            self.rewards, self.terminals, self.truncations, self.masks, self.final_observations,
+            num_envs, seed,
             state=self.c_state, max_size=max_size, num_maps=num_maps)
         pass
 

@@ -37,6 +37,9 @@ typedef struct {
     float* rewards; // Required
     unsigned char* terminals; // Required. We don't yet have truncations as standard yet
     unsigned char* truncations;
+    unsigned char* masks;
+    unsigned char* final_observations;
+    unsigned int rng;
     int size;
     int tick;
     int r;

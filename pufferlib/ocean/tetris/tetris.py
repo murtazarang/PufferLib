@@ -33,6 +33,8 @@ class Tetris(pufferlib.PufferEnv):
             self.rewards,
             self.terminals,
             self.truncations,
+            self.masks,
+            self.final_observations,
             num_envs,
             seed,
             n_cols=n_cols,
@@ -42,7 +44,7 @@ class Tetris(pufferlib.PufferEnv):
             n_init_garbage=n_init_garbage,
         )
  
-    def reset(self, seed=0):
+    def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)
         self.tick = 0
         return self.observations, []
