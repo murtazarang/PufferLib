@@ -115,7 +115,6 @@ minigrid = [
 ]
 
 minihack =  [
-    'gym==0.23',
     'minihack==1.0.2',
     'nle==1.3.0',
     'setuptools<82',
@@ -127,7 +126,6 @@ mujoco = [
 ]
 
 nethack = [
-    'gym==0.23',
     'nle==1.3.0',
 ]
 

@@ -17,7 +17,6 @@ discAimToContAim = np.array([
 ], dtype=np.float32)
 
 
-# tells "not given" from an explicit None
 MODE_DEFAULT = object()
 
 
@@ -59,7 +58,6 @@ class ImpulseWars(pufferlib.PufferEnv):
         if enable_teams and (num_drones % 2 != 0 or num_drones <= 2):
             raise ValueError("enable_teams is only supported for even numbers of drones greater than 2")
 
-        # only training against scripted drones has a step limit
         limited = is_training and num_drones != num_agents
         if max_episode_steps is MODE_DEFAULT:
             max_episode_steps = 900 if limited else None

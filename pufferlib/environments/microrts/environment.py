@@ -33,7 +33,6 @@ class MicroRTS:
 
         self.v = MicroRTSGridModeVecEnv(num_selfplay_envs=0, num_bot_envs=1,
             ai2s=[getattr(microrts_ai, opponent)], map_paths=[map_path])
-        # The vector client resets itself at an end and drops the final observation
         self.client = self.v.vec_client.clients[0]
         self.reward_weight = reward_weight
         self.max_episode_steps = max_episode_steps

@@ -114,7 +114,7 @@ typedef struct PacmanEnv {
         int max_mode_changes;
         int scatter_mode_length;
         int chase_mode_length;
-        int max_episode_steps; // max steps before truncation
+        int max_episode_steps;
 
         float *observations;
         int *actions;

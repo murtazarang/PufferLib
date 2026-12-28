@@ -40,9 +40,6 @@ class ManiPufferEnv(pufferlib.PufferEnv):
             'sim_freq': sim_freq,
             'control_freq': control_freq
         }
-        if max_episode_steps is None:
-            max_episode_steps = 100 if name == 'PegInsertionSide-v1' else 50
-
         self.env = gym.make(name, num_envs=num_envs, render_mode=render_mode,
             sim_config=sim_config, max_episode_steps=max_episode_steps)
         self.env = ManiSkillVectorEnv(self.env, auto_reset=False, ignore_terminations=False, record_metrics=True)
@@ -88,11 +85,10 @@ class ManiPufferEnv(pufferlib.PufferEnv):
         self.returns += reward
 
         obs = torch.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
-        if self.final_observations is not None:
-            self.final_observations[:] = obs.cpu()
-
         ended = torch.where(terminated | truncated)[0]
         if len(ended) > 0:
+            if self.final_observations is not None:
+                self.final_observations[ended.cpu()] = obs[ended].cpu()
             episode = info['episode']
             episode['return'] = self.returns
             episode['reward'] = self.returns / episode['episode_len']

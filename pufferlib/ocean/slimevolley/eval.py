@@ -11,7 +11,8 @@ class SlimeVolley(pufferlib.PufferEnv):
                  num_agents=1, max_episode_steps=3001):
         assert num_agents in {1, 2}, "num_agents must be 1 or 2"
         num_obs = 12
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        max_ball_speed = 2.25 + 4*np.hypot(1.75, 1.35)
+        self.single_observation_space = gymnasium.spaces.Box(low=-max_ball_speed, high=max_ball_speed,
             shape=(num_obs,), dtype=np.float32)
         self.single_action_space = gymnasium.spaces.MultiDiscrete([2, 2, 2])
 

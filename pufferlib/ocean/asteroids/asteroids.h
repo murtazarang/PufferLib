@@ -87,7 +87,6 @@ float random_float(unsigned int *rng, float low, float high) {
   return low + (high - low) * ((float)rand_r(rng) / (float)RAND_MAX);
 }
 
-// rng is a copy: shapes are only drawn and must not advance env->rng
 void generate_asteroid_shape(Asteroid *as, unsigned int rng) {
   as->num_vertices = 8 + (as->radius / 10);
 

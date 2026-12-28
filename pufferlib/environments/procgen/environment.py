@@ -31,43 +31,38 @@ def make(name, num_envs=1, num_levels=0, start_level=0,
         raise ValueError(f'The timeout of {name} is fixed: max_episode_steps must be {timeout}')
 
     procgen = pufferlib.environments.try_import('procgen_gym', 'procgen')
-    make_env = functools.partial(procgen.ProcgenEnv,
+    kwargs = dict(
         env_name=name,
         num_levels=num_levels,
         start_level=start_level,
         distribution_mode=distribution_mode,
         render_mode=render_mode,
     )
-    envs = ProcgenWrapper(make_env, timeout, seed)
-    envs = gymnasium.wrappers.RecordEpisodeStatistics(envs)
-    envs = pufferlib.EpisodeStats(envs)
-    return pufferlib.emulation.GymnasiumPufferEnv(env=envs, buf=buf)
+    lib = procgen.ProcgenEnv(rand_seed=seed, **kwargs)
+    lib.tick = 0
+    env_reset, env_step = lib.reset, lib.step
 
-class ProcgenWrapper(gymnasium.Wrapper):
-    def __init__(self, make_env, timeout, seed):
-        super().__init__(make_env(rand_seed=seed))
-        self.make_env = make_env
-        self.timeout = timeout
-        self.tick = 0
-
-    def reset(self, seed=None, options=None):
+    def reset(seed=None, options=None):
         if seed is not None:
-            # The library takes a seed only when it is built
-            self.env.close()
-            self.env = self.make_env(rand_seed=seed)
-        elif self.tick > 0:
-            self.env.step(-1) # Start a new level
+            lib.close()
+            lib.__init__(rand_seed=seed, **kwargs)
+        elif lib.tick > 0:
+            env_step(-1)
 
-        self.tick = 0
-        return self.env.reset()
+        lib.tick = 0
+        return env_reset()
 
-    def step(self, action):
-        obs, reward, done, truncated, info = self.env.step(action)
-        self.tick += 1
+    def step(action):
+        obs, reward, done, truncated, info = env_step(action)
+        lib.tick += 1
         if done:
-            # The library has already started the next level
-            truncated = self.tick == self.timeout and not info['prev_level_complete']
+            truncated = lib.tick == timeout and not info['prev_level_complete']
             done = not truncated
-            self.tick = 0
+            lib.tick = 0
 
         return obs, reward, done, truncated, info
+
+    lib.reset, lib.step = reset, step
+    envs = gymnasium.wrappers.RecordEpisodeStatistics(lib)
+    envs = pufferlib.EpisodeStats(envs)
+    return pufferlib.emulation.GymnasiumPufferEnv(env=envs, buf=buf)

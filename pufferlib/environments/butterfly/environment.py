@@ -23,5 +23,8 @@ def make(name, buf=None, seed=0, max_episode_steps=900):
         raise ValueError(f'Unknown environment: {name}')
 
     env = env_cls(**kwargs)
+    if name == 'knights_archers_zombies_v11':
+        clock, reinit = env.zombie_spawn_interval, env.reinit
+        env.reinit = lambda: (clock.reset(), reinit())
     env = aec_to_parallel_wrapper(env)
     return pufferlib.emulation.PettingZooPufferEnv(env=env, buf=buf)

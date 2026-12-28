@@ -1,12 +1,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>
-#include <time.h>
 #include <math.h>
 #include <limits.h>
 #include <float.h>
-#include <time.h>
 #include "raylib.h"
 #include "simplex.h"
 #include "raymath.h"

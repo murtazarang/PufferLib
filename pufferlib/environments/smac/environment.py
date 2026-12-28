@@ -28,7 +28,6 @@ def reset(env, smac_reset, seed=None):
     if seed is None:
         return smac_reset(), {}
 
-    # The game takes a seed only at launch
     game = env.env
     game.close()
     game._seed = seed
@@ -52,7 +51,6 @@ def step(env, smac_step, actions):
     for agent in infos:
         infos[agent]['battle_won'] = game.battles_won - wins
 
-    # SMAC reports its limit and a crashed game as terminals
     if game.timeouts + game.force_restarts > cuts:
         for agent in terminals:
             truncations[agent] = game.agents[env.agents_id[agent]].health > 0

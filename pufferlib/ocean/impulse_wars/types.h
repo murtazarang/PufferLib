@@ -89,8 +89,6 @@ typedef struct mapEntry {
     const uint8_t randFloatingStandardWalls;
     const uint8_t randFloatingBouncyWalls;
     const uint8_t randFloatingDeathWalls;
-    // are there any floating walls that have consistent starting positions
-    const bool hasSetFloatingWalls;
     const uint16_t weaponPickups;
     const enum weaponType defaultWeapon;
     const uint8_t maxSuddenDeathWalls;
@@ -478,7 +476,6 @@ typedef struct iwEnv {
 
     pathingInfo *mapPathing;
 
-    // max agent steps of a training round, 0 if there is no limit
     int32_t maxEpisodeSteps;
     int32_t totalSteps;
     uint16_t totalSuddenDeathSteps;

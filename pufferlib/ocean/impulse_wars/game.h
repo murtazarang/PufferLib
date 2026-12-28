@@ -518,13 +518,8 @@ entity *createWall(iwEnv *e, const b2Vec2 pos, const float width, const float he
     return ent;
 }
 
-void destroyWall(iwEnv *e, wallEntity *wall, const bool full) {
+void destroyWall(iwEnv *e, wallEntity *wall) {
     destroyEntity(e, wall->ent);
-
-    if (full) {
-        mapCell *cell = safe_array_get_at(e->cells, wall->mapCellIdx);
-        cell->ent = NULL;
-    }
 
     if (wall->isFloating) {
         for (size_t i = 0; i < cc_array_size(wall->physicsTracking); i++) {
@@ -1724,7 +1719,6 @@ void createSuddenDeathWalls(iwEnv *e, const b2Vec2 startPos, const b2Vec2 size) 
     }
 }
 
-// the cached paths of the scripted drones depend on the placed walls
 void clearPaths(iwEnv *e) {
     const uint32_t numCells = e->map->rows * e->map->columns;
     memset(e->mapPathing[e->mapIdx].paths, UINT8_MAX, numCells * numCells * sizeof(uint8_t));
@@ -1821,7 +1815,7 @@ void handleSuddenDeath(iwEnv *e) {
 
             const b2Vec2 wallPos = wall->pos;
             MAYBE_UNUSED(wallPos);
-            destroyWall(e, wall, false);
+            destroyWall(e, wall);
             DEBUG_LOGF("destroyed floating wall at %f, %f", wallPos.x, wallPos.y);
             continue;
         }
@@ -2337,7 +2331,7 @@ void handleBodyMoveEvents(iwEnv *e) {
             if (mapIdx == -1) {
                 DEBUG_LOGF("invalid position for floating wall: (%f, %f) destroying", newPos.x, newPos.y);
                 cc_array_remove_fast(e->floatingWalls, wall, NULL);
-                destroyWall(e, wall, false);
+                destroyWall(e, wall);
                 continue;
             }
             wall->mapCellIdx = mapIdx;

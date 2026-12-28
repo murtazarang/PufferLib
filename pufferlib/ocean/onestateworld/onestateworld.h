@@ -81,8 +81,8 @@ void free_allocated(World* env) {
 }
 
 void add_log(World* env) {
-    env->log.perf += env->episode_return / env->tick;
-    env->log.score += env->episode_return;
+    env->log.perf += env->rewards[0];
+    env->log.score += env->rewards[0];
     env->log.episode_length += env->tick;
     env->log.episode_return += env->episode_return;
     env->log.n++;

@@ -40,7 +40,6 @@ mapEntry boringMap = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = false,
     .weaponPickups = 8,
     .defaultWeapon = STANDARD_WEAPON,
     .maxSuddenDeathWalls = 5,
@@ -76,7 +75,6 @@ mapEntry prototypeArenaMap = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = true,
     .weaponPickups = 6,
     .defaultWeapon = STANDARD_WEAPON,
     .maxSuddenDeathWalls = 4,
@@ -113,7 +111,6 @@ mapEntry snipersMap = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = false,
     .weaponPickups = 6,
     .defaultWeapon = SNIPER_WEAPON,
     .maxSuddenDeathWalls = 4,
@@ -150,7 +147,6 @@ mapEntry roomsMap = {
     .randFloatingStandardWalls = 3,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 3,
-    .hasSetFloatingWalls = false,
     .weaponPickups = 10,
     .defaultWeapon = STANDARD_WEAPON,
     .maxSuddenDeathWalls = 5,
@@ -189,7 +185,6 @@ mapEntry xArena = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = true,
     .weaponPickups = 8,
     .defaultWeapon = STANDARD_WEAPON,
     .maxSuddenDeathWalls = 6,
@@ -229,7 +224,6 @@ mapEntry crossBounce = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = true,
     .weaponPickups = 8,
     .defaultWeapon = STANDARD_WEAPON,// TODO: make this exploding weapon
     .maxSuddenDeathWalls = 6,
@@ -268,7 +262,6 @@ mapEntry asteriskArena = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = false,
     .weaponPickups = 8,
     .defaultWeapon = STANDARD_WEAPON,
     .maxSuddenDeathWalls = 7,
@@ -304,7 +297,6 @@ mapEntry foamPitMap = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = true,
     .weaponPickups = 6,
     .defaultWeapon = STANDARD_WEAPON,
     .maxSuddenDeathWalls = 5,
@@ -344,7 +336,6 @@ mapEntry siegeMap = {
     .randFloatingStandardWalls = 0,
     .randFloatingBouncyWalls = 0,
     .randFloatingDeathWalls = 0,
-    .hasSetFloatingWalls = true,
     .weaponPickups = 5,
     .defaultWeapon = STANDARD_WEAPON,
     .maxSuddenDeathWalls = 8,
@@ -368,7 +359,7 @@ void setupMap(iwEnv *e, const uint8_t mapIdx) {
     // clear the old map
     for (size_t i = 0; i < cc_array_size(e->walls); i++) {
         wallEntity *wall = safe_array_get_at(e->walls, i);
-        destroyWall(e, wall, false);
+        destroyWall(e, wall);
     }
 
     for (size_t i = 0; i < cc_array_size(e->cells); i++) {
@@ -380,8 +371,6 @@ void setupMap(iwEnv *e, const uint8_t mapIdx) {
     cc_array_remove_all(e->cells);
     e->suddenDeathWallsPlaced = false;
 
-    // start from a new world, the physics depend on the bodies a world
-    // had before
     if (b2World_IsValid(e->worldID)) {
         b2DestroyWorld(e->worldID);
     }
@@ -571,7 +560,7 @@ void initMaps(iwEnv *e) {
         // clear floating walls from the map
         for (uint8_t i = 0; i < cc_array_size(e->floatingWalls); i++) {
             wallEntity *wall = safe_array_get_at(e->floatingWalls, i);
-            destroyWall(e, wall, false);
+            destroyWall(e, wall);
         }
         cc_array_remove_all(e->floatingWalls);
     }

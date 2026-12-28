@@ -630,7 +630,7 @@ void clearEnv(iwEnv *e) {
 
     for (size_t i = 0; i < cc_array_size(e->floatingWalls); i++) {
         wallEntity *wall = safe_array_get_at(e->floatingWalls, i);
-        destroyWall(e, wall, false);
+        destroyWall(e, wall);
     }
 
     for (size_t i = 0; i < cc_array_size(e->pickups); i++) {
@@ -674,7 +674,7 @@ void destroyEnv(iwEnv *e) {
 
     for (size_t i = 0; i < cc_array_size(e->walls); i++) {
         wallEntity *wall = safe_array_get_at(e->walls, i);
-        destroyWall(e, wall, false);
+        destroyWall(e, wall);
     }
 
     for (size_t i = 0; i < cc_array_size(e->cells); i++) {
@@ -1216,7 +1216,6 @@ void stepEnv(iwEnv *e) {
                 roundOver = true;
                 lastAlive = -1;
             }
-            // only scripted drones are left, nobody can win
             if (!roundOver && deadAgents != 0 && deadAgents == e->numAgents) {
                 roundOver = true;
                 lastAliveTeam = -1;

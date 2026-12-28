@@ -25,14 +25,13 @@ def make(name='Airstriker-Genesis-v0', framestack=4, buf=None, seed=0):
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
 
 class RetroSubprocessEnv(gym.Env):
-    '''Stable Retro allows one emulator per process'''
     render_mode = 'rgb_array'
 
-    def __init__(self, name, frameskip=4):
+    def __init__(self, name):
         ctx = multiprocessing.get_context('spawn')
         self.pipe, child_pipe = ctx.Pipe()
         self.process = ctx.Process(target=_retro_process,
-            args=(child_pipe, name, frameskip), daemon=True)
+            args=(child_pipe, name), daemon=True)
         self.process.start()
         child_pipe.close()
         self.observation_space, self.action_space = self.pipe.recv()
@@ -54,7 +53,7 @@ class RetroSubprocessEnv(gym.Env):
         self.pipe.send(('close', None))
         self.process.join()
 
-def _retro_process(pipe, name, frameskip):
+def _retro_process(pipe, name):
     import stable_retro
     env = stable_retro.make(name, render_mode='rgb_array',
         use_restricted_actions=stable_retro.Actions.DISCRETE)
@@ -65,7 +64,7 @@ def _retro_process(pipe, name, frameskip):
             pipe.send(env.reset(seed=arg))
         elif call == 'step':
             frames, total_reward = [], 0
-            for _ in range(frameskip):
+            for _ in range(4):
                 ob, reward, done, truncated, info = env.step(arg)
                 frames.append(ob)
                 total_reward += reward

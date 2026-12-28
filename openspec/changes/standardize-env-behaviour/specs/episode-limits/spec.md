@@ -119,7 +119,12 @@ The `max_episode_steps` of one env SHALL NOT change the limit of another env in 
 - **THEN** b1 has its limit row after 4 steps, and b2 goes on
 
 ### Requirement: None means no limit
-`max_episode_steps=None` SHALL mean that the env runs with no step limit. Only the creators of atari, terraform, impulse_wars outside its limited mode, griddly and cogames SHALL take `None` with this meaning. Every other limit SHALL be an integer with a real default (VM-S13, VM-D38). The named cases with another meaning are creators that build many scenarios with different limits: in procgen (VM-D35), smac (`SM-S7`), minigrid, minihack and vizdoom, `None` selects the scenario's own limit.
+`max_episode_steps=None` SHALL mean that the env runs with no step limit. Only the creators of atari, terraform, impulse_wars outside its limited mode, griddly and cogames SHALL take `None` with this meaning. Every other limit SHALL be an integer with a real default (VM-S13, VM-D38), except the creators of the scenario below.
+
+#### Scenario: Creators of many scenarios
+- **WHEN** procgen (VM-D35), smac (`SM-S7`), minigrid, minihack, vizdoom or mani_skill (`MS-M10`) gets `max_episode_steps=None`
+- **THEN** the env uses the limit of its own scenario, for example 1000 for coinrun and 120 for smac `8m`
+- **AND** dm_lab defaults to 1200 steps for every level, the length of `seekavoid_arena_01`, its one catalog level
 
 #### Scenario: terraform without a limit
 - **WHEN** terraform is built with `max_episode_steps=None`

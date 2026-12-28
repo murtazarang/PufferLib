@@ -62,7 +62,7 @@ void free_allocated(Chain* env) {
 
 void add_log(Chain* env) {
     env->log.perf += (env->rewards[0] == STATEN_REWARD) ? 1 : 0;
-    env->log.score += env->episode_return;
+    env->log.score += env->rewards[0];
     env->log.episode_length += env->tick;
     env->log.episode_return += env->episode_return;
     env->log.n++;

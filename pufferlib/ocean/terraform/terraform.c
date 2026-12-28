@@ -1,3 +1,4 @@
+#include <time.h>
 #include "terraform.h"
 #include "puffernet.h"
 
