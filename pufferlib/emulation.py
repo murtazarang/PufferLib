@@ -91,7 +91,7 @@ def dtype_from_space(space, binary=None):
     elif isinstance(space, (pufferlib.spaces.Discrete)):
         dtype = (np.int32, ())
     elif isinstance(space, (pufferlib.spaces.MultiDiscrete)):
-        dtype = (np.int32, (len(space.nvec),))
+        dtype = (np.int32, space.shape)
     elif binary and isinstance(space, pufferlib.spaces.MultiBinary):
         dtype = (binary, space.shape)
     else:
@@ -210,7 +210,7 @@ class GymnasiumPufferEnv(gymnasium.Env):
 
         pufferlib.set_buffers(self, buf)
         if isinstance(self.env.observation_space, (pufferlib.spaces.Box, MultiBinary, MultiDiscrete)):
-            self.obs_struct = self.observations
+            self.obs_struct = self.observations.reshape(1, *self.env.observation_space.shape)
         else:
             self.obs_struct = self.observations.view(self.obs_dtype)
  
@@ -352,7 +352,7 @@ class PettingZooPufferEnv:
                 row = row[:emulated.low.size]
                 self.obs_struct.append(row.view(dtype) if dtype.names else row.reshape(space.shape))
         elif isinstance(self.env_single_observation_space, (pufferlib.spaces.Box, MultiBinary, MultiDiscrete)):
-            self.obs_struct = self.observations
+            self.obs_struct = self.observations.reshape(self.num_agents, *self.env_single_observation_space.shape)
         else:
             self.obs_struct = self.observations.view(self.obs_dtype)
 

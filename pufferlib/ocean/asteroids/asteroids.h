@@ -309,8 +309,9 @@ void check_player_asteroid_collision(Asteroids *env) {
     dx = env->player_position.x - as->position.x;
     dy = env->player_position.y - as->position.y;
     if (min_dist * min_dist > dx * dx + dy * dy) {
+      if (!env->terminals[0])
+        env->rewards[0] -= 1.0f;
       env->terminals[0] = 1;
-      env->rewards[0] = -1.0f;
       return;
     }
   }

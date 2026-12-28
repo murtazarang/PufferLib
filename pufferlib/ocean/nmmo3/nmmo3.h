@@ -1405,7 +1405,7 @@ void attack(MMO* env, int pid, int target_id) {
 
     // Extra check avoids multiple xp/loot drops
     // if two players attack the same target at the same time
-    if (defender->hp == 0) {
+    if (defender->hp == 0 || (defender->type == ENTITY_PLAYER && !env->masks[target_id])) {
         return;
     }
 

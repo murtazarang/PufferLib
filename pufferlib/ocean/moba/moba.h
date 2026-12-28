@@ -756,7 +756,7 @@ int attack(MOBA* env, Entity* player, Entity* target, float damage) {
             continue;
 
         ally->xp += xp;
-        env->reward_components[first_player_on_team + i].xp = xp*env->reward_xp;
+        env->reward_components[first_player_on_team + i].xp += xp*env->reward_xp;
 
         int level = ally->level;
         ally->level = calc_level(env, ally->xp);
