@@ -202,15 +202,15 @@ Only logs, builds or helpers change:
 
 Run these after groups 1 to 7. Reuse the drivers of the tasks. Append the printed end rows of each env below, under "Verification record", and then delete the drivers.
 
-- [ ] 8.1 Run the full C build: `python setup.py build_c --inplace --force`. Verify that all 39 Ocean extensions build, and that no extension of drive or tactical is left.
-- [ ] 8.2 Run every Ocean env through `pufferlib.vector.make` with both backends in `.venvs/default/cuda`: the 39 C envs, pysquared, and the Python envs of 3.34. Verify the row check on every end path (VM-S1 to VM-S10), the limit step of each env of tables 6.4 and 6.6 (VM-S11 to VM-S13), and the seed check (VM-S14 to VM-S17). `final_observations` is checked for all 33 headers of the list "Env headers of VM-FF11".
-- [ ] 8.3 Run every emulated module of table 6.2 with both backends, in its own venv: atari, box2d, bsuite, butterfly, crafter, dm_control, dm_lab, magent, minigrid, minihack, mpe2, mujoco, nethack, open_spiel, pokemon_red, procgen, slimevolley, tribal_village and vizdoom; classic_control and classic_control_continuous in `default`. Verify the row check, the limit step and the seed check. dm_lab gets one process per backend. The procgen venv has Python 3.13.
-- [ ] 8.4 Run every G3 family with both backends, in its own venv: craftax, kinetix, mani_skill, smac, stable_retro, cogames, nmmo, griddly and microrts; test in `default`. Verify as in 8.3. Compare kinetix with `JAX_PLATFORMS=cpu` (VM-D70), and mani_skill with equal instances and lanes (VM-D69).
-- [ ] 8.5 Compare the backends row by row for every env with random draws: seed 7, 6 envs, equal actions, 1 instance × 6 and 3 × 2. All rows are equal (VM-S16, `RA-C16`). The exceptions are those of VM 4.4. No two lanes copy each other, except envs with a fixed start state before their first different action.
-- [ ] 8.6 Check the logs of every env that reports episode sums (VM-S21, D-Q5): the sum of `n` over a run equals the number of ended episodes, and no sum is a part of an episode.
-- [ ] 8.7 Check the scope of the diff against HEAD `50334841`. It holds no step counter in `emulation.py` or `vector.py` (VM-FF5 was replaced by D-Q2), no dataset statistics in the mujoco creator (VM-FF8 left the change with D-Q21), no change of a backend other than `Serial` and `Multiprocessing`, no change of `pufferl.py`, no patched library and no new test file.
-- [ ] 8.8 Run the repaired tests of group 7 again on the final tree: six files import, `test_api.py` and the Serial and Multiprocessing parts of `test.py` run to the end.
-- [ ] 8.9 Run `openspec validate standardize-env-behaviour --strict`. It passes.
+- [x] 8.1 Run the full C build: `python setup.py build_c --inplace --force`. Verify that all 39 Ocean extensions build, and that no extension of drive or tactical is left.
+- [x] 8.2 Run every Ocean env through `pufferlib.vector.make` with both backends in `.venvs/default/cuda`: the 39 C envs, pysquared, and the Python envs of 3.34. Verify the row check on every end path (VM-S1 to VM-S10), the limit step of each env of tables 6.4 and 6.6 (VM-S11 to VM-S13), and the seed check (VM-S14 to VM-S17). `final_observations` is checked for all 33 headers of the list "Env headers of VM-FF11".
+- [x] 8.3 Run every emulated module of table 6.2 with both backends, in its own venv: atari, box2d, bsuite, butterfly, crafter, dm_control, dm_lab, magent, minigrid, minihack, mpe2, mujoco, nethack, open_spiel, pokemon_red, procgen, slimevolley, tribal_village and vizdoom; classic_control and classic_control_continuous in `default`. Verify the row check, the limit step and the seed check. dm_lab gets one process per backend. The procgen venv has Python 3.13.
+- [x] 8.4 Run every G3 family with both backends, in its own venv: craftax, kinetix, mani_skill, smac, stable_retro, cogames, nmmo, griddly and microrts; test in `default`. Verify as in 8.3. Compare kinetix with `JAX_PLATFORMS=cpu` (VM-D70), and mani_skill with equal instances and lanes (VM-D69).
+- [x] 8.5 Compare the backends row by row for every env with random draws: seed 7, 6 envs, equal actions, 1 instance × 6 and 3 × 2. All rows are equal (VM-S16, `RA-C16`). The exceptions are those of VM 4.4. No two lanes copy each other, except envs with a fixed start state before their first different action.
+- [x] 8.6 Check the logs of every env that reports episode sums (VM-S21, D-Q5): the sum of `n` over a run equals the number of ended episodes, and no sum is a part of an episode.
+- [x] 8.7 Check the scope of the diff against HEAD `50334841`. It holds no step counter in `emulation.py` or `vector.py` (VM-FF5 was replaced by D-Q2), no dataset statistics in the mujoco creator (VM-FF8 left the change with D-Q21), no change of a backend other than `Serial` and `Multiprocessing`, no change of `pufferl.py`, no patched library and no new test file.
+- [x] 8.8 Run the repaired tests of group 7 again on the final tree: six files import, `test_api.py` and the Serial and Multiprocessing parts of `test.py` run to the end.
+- [x] 8.9 Run `openspec validate standardize-env-behaviour --strict`. It passes.
 
 ## Not in this change
 
@@ -224,4 +224,18 @@ casRL does these in its own OpenSpec change: the instances per config (VM-D45, `
 
 ## Verification record
 
-Group 8 fills this section.
+Full reports with the printed end rows: `~/github/Coordination-At-Scale-RL/agent_docs/pufferlib/fork-apply/1798414742/` (`IntOcean.md`, `IntEmulated.md`, `IntFamilies.md` on `e4d64bde`; `FinalRecheck.md` on `de6d3bf0`; the last fixes on `77ed5182`). Both backends: Serial with 1 worker, Multiprocessing with 3 workers.
+
+| Task | Result |
+|---|---|
+| 8.1 | `build_c` exits 0 on `de6d3bf0`: 39 extensions, none for drive or tactical. nmmo3, moba and asteroids rebuilt on `77ed5182`. |
+| 8.2 | All 39 C envs, pysquared and the Python toys pass the row check, the limit step and the seed check. `final_observations` equals a no-reset copy of the fork on every end row of the 33 headers. |
+| 8.3 | All 21 emulated modules pass in their venvs. `final_obs` equals a twin with a larger limit, except dm_lab, vizdoom and procgen (named limits). |
+| 8.4 | All 10 G3 families pass. kinetix compared with `JAX_PLATFORMS=cpu`; mani_skill with equal instances and lanes. griddly gives zeros as `final_obs` at a loss (library; named in `agent-rows`). |
+| 8.5 | 1×6 Serial, 3×2 Serial and 3×2 Multiprocessing are bit-equal for every env with random draws, apart from the named limits (kinetix on the GPU, mani_skill per layout). |
+| 8.6 | Logged `n` equals the number of ended episodes, and the logged sums match the rows, for every env that reports sums (g2048 curriculum episodes included after 7b). |
+| 8.7 | No change to `pufferl.py`; the `Ray` class is unchanged; no step counter in `emulation.py` or `vector.py`; no dataset statistics in mujoco; no new test file; no library patch. |
+| 8.8 | Six repaired test files import; `test_api.py` and the Serial and Multiprocessing parts of `test.py` run to the end (Ray parts excluded). |
+| 8.9 | `openspec validate standardize-env-behaviour --strict` passes. |
+
+Fixes after the recheck (`77ed5182`), each run on both backends: nmmo3 full map gives 0 padding rows with `d = 1` (was 148 of 42731 deaths), and rows on the default map are bit-equal; moba pays all XP (68957 of 68957, was 66088); asteroids pays every kill (5737 of 5737, was 5651); 2-D `MultiDiscrete` and `MultiBinary` observations emulate, and other spaces give rows equal to before.
