@@ -197,6 +197,9 @@ Only logs, builds or helpers change:
 - [x] 7b.21 smac: `battle_won` is reported for every unit at the end of the game.
 - [x] 7b.22 `setup.py`: `NO_OCEAN=1` works.
 - [x] 7b.23 `tests/`: the grid part of `test_performance.py` runs `profile_puffer`, and its env names have the prefix `puffer_`; `test_record_emulation.py` has no `breakpoint()`.
+- [x] 7b.24 mujoco: the reset report names the tendons too, as the step report does (humanoid and humanoidstandup).
+- [x] 7b.25 procgen: `level_seed` and `prev_level_seed` are the values of the end step, not sums over the episode.
+- [x] 7b.26 freeway: `episode_length` is logged, in agent steps.
 
 ## 7c. ocean/drive restored (user NX-4 B, 2026-12-28)
 

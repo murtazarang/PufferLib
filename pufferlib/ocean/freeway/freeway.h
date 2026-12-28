@@ -181,7 +181,7 @@ void free_allocated(Freeway* env) {
 }
 
 void add_log(Freeway* env) {
-    env->log.episode_length += env->tick;
+    env->log.episode_length += env->tick / env->frameskip;
     env->log.episode_return += env->ep_return;
     env->log.score += env->ai_player.score;
     env->log.perf += env->ai_player.score / ((float) HUMAN_HIGH_SCORE[env->level] * (GAME_LENGTH / 136.0f ));

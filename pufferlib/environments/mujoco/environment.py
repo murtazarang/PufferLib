@@ -19,12 +19,19 @@ class TendonNames(gymnasium.Wrapper):
         model = env.unwrapped.model
         self.tendon_names = [model.tendon(i).name for i in range(model.ntendon)]
 
-    def step(self, action):
-        observation, reward, terminated, truncated, info = self.env.step(action)
+    def name_tendons(self, info):
         for key in ('tendon_length', 'tendon_velocity'):
             if key in info:
                 info[key] = dict(zip(self.tendon_names, info[key].tolist()))
-        return observation, reward, terminated, truncated, info
+        return info
+
+    def reset(self, seed=None, options=None):
+        observation, info = self.env.reset(seed=seed, options=options)
+        return observation, self.name_tendons(info)
+
+    def step(self, action):
+        observation, reward, terminated, truncated, info = self.env.step(action)
+        return observation, reward, terminated, truncated, self.name_tendons(info)
 
 
 def single_env_creator(env_name, capture_video, max_episode_steps,
