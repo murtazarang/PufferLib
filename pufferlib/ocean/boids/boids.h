@@ -201,9 +201,9 @@ void c_step(Boids *env) {
 
             /* clear per-boid log for next episode */
             // env->boid_logs[boid_indx] = (Log){0};
-            env->tick = 0;
         }
     }
+    if (env->tick == env->report_interval) env->tick = 0;
     //env->log.score /= env->num_boids;
 
     compute_observations(env);

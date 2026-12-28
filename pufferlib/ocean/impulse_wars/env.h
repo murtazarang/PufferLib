@@ -1247,7 +1247,7 @@ void stepEnv(iwEnv *e) {
                 }
 
                 Log log = {0};
-                log.length = e->episodeLength;
+                log.length = (e->episodeLength + e->frameSkip - 1) / e->frameSkip;
                 if (lastAlive != -1) {
                     e->stats[lastAlive].wins = 1.0f;
                 } else if (!e->teamsEnabled || (e->teamsEnabled && lastAliveTeam == -1)) {

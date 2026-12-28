@@ -178,11 +178,8 @@ void update_observations(Game* game) {
 }
 
 void add_log(Game* game) {
-    // Scaffolding runs will distort stats, so skip logging
-    if (game->is_endgame_env || game->is_scaffolding_episode) return;
-
     // Update the lifetime best
-    if (game->max_tile > game->lifetime_max_tile) {
+    if (!game->is_endgame_env && !game->is_scaffolding_episode && game->max_tile > game->lifetime_max_tile) {
         game->lifetime_max_tile = game->max_tile;
     }
     

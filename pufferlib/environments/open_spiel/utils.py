@@ -27,8 +27,8 @@ def init(self,
 def observation_space(state):
     return gymnasium.spaces.Dict({
         'obs': gymnasium.spaces.Box(
-            low=0.0,
-            high=1.0,
+            low=-np.inf,
+            high=np.inf,
             shape=(state.env.observation_tensor_size(),),
             dtype=np.float32,
         ),

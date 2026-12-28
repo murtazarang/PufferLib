@@ -326,8 +326,13 @@ When the caller asks with `compute_final_obs=True`, `final_obs` on every end row
 - **THEN** `final_obs` is not valid: the smac unit gets zeros, and the nmmo agent gets the library's empty observation
 - **AND** if the unit or the agent is alive at the step limit, `final_obs` is `e5_o4`
 
+#### Scenario: griddly loss
+- **WHEN** a griddly player loses with `e5_a3`, so its avatar is gone
+- **THEN** `final_obs` is not valid: the library's player view is all zeros
+- **AND** at a win or at the step limit, `final_obs` is `e5_o4`
+
 #### Scenario: Other emulated families
-- **WHEN** `e5_a3` ends an episode of craftax, kinetix, mani_skill, stable_retro, cogames, griddly, microrts or test, by a limit or by the task, and the simulator state is finite
+- **WHEN** `e5_a3` ends an episode of craftax, kinetix, mani_skill, stable_retro, cogames, microrts or test, by a limit or by the task, and the simulator state is finite
 - **THEN** `final_obs` on row 4 is `e5_o4`
 
 #### Scenario: connect4, drone and freeway

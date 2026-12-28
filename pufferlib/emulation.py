@@ -8,7 +8,7 @@ import inspect
 
 import pufferlib
 import pufferlib.spaces
-from pufferlib.spaces import Discrete, MultiBinary, Tuple, Dict
+from pufferlib.spaces import Discrete, MultiBinary, MultiDiscrete, Tuple, Dict
 
 def emulate(struct, sample):
     if isinstance(sample, dict):
@@ -52,7 +52,7 @@ def _nativize(struct, space):
 
 def nativize(arr, space, struct_dtype):
     arr = np.asarray(arr).ravel()
-    if isinstance(space, MultiBinary):
+    if isinstance(space, (MultiBinary, MultiDiscrete)):
         return arr
 
     return _nativize(arr.view(struct_dtype)[0], space)
@@ -209,7 +209,7 @@ class GymnasiumPufferEnv(gymnasium.Env):
         self.render_modes = 'human rgb_array'.split()
 
         pufferlib.set_buffers(self, buf)
-        if isinstance(self.env.observation_space, pufferlib.spaces.Box):
+        if isinstance(self.env.observation_space, (pufferlib.spaces.Box, MultiBinary, MultiDiscrete)):
             self.obs_struct = self.observations
         else:
             self.obs_struct = self.observations.view(self.obs_dtype)
@@ -351,8 +351,8 @@ class PettingZooPufferEnv:
             for row, space in zip(rows, obs_spaces):
                 emulated, dtype = emulate_observation_space(space)
                 row = row[:emulated.low.size]
-                self.obs_struct.append(row.reshape(space.shape) if emulated is space else row.view(dtype))
-        elif isinstance(self.env_single_observation_space, pufferlib.spaces.Box):
+                self.obs_struct.append(row.view(dtype) if dtype.names else row.reshape(space.shape))
+        elif isinstance(self.env_single_observation_space, (pufferlib.spaces.Box, MultiBinary, MultiDiscrete)):
             self.obs_struct = self.observations
         else:
             self.obs_struct = self.observations.view(self.obs_dtype)

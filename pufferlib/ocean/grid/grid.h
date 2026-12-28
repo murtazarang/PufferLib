@@ -374,8 +374,8 @@ bool step_agent(Grid* env, int idx) {
     float dy = env->speed*sin(direction);
     agent->direction = direction;
     if (env->discretize) {
-        float dest_x = x + dx;
-        float dest_y = y + dy;
+        float dest_x = round(x + dx);
+        float dest_y = round(y + dy);
         if (!in_bounds(env, dest_y, dest_x)) {
             return false;
         }

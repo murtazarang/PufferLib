@@ -404,6 +404,7 @@ bool attack_aa(Entity *agent, Entity *target) {
     if (angle < PI/6) {
         return true;
     }
+    return false;
 }
 
 void move_basic(Battle* env, Entity* agent, float* actions) {
@@ -784,6 +785,7 @@ void c_reset(Battle* env) {
 }
 
 void add_log(Battle* env, Entity* agent, float collision, float oob) {
+    env->log.perf += (agent->episode_return + fmaxf(collision, oob)) / (0.25f*agent->episode_length);
     env->log.score += agent->episode_return;
     env->log.episode_length += agent->episode_length;
     env->log.episode_return += agent->episode_return;

@@ -5,7 +5,7 @@ def evaluate(env_name, load_model_path):
     args['vec']['num_envs'] = 1
     args['env']['num_envs'] = 4096
     args['load_model_path'] = load_model_path
-    # Turn off endgame_envs and scaffolding episodes, which do not report results
+    # Turn off endgame_envs and scaffolding episodes, which start with high tiles
     args['env']['endgame_env_prob'] = 0
     args['env']['scaffolding_ratio'] = 0
     args['env']['can_go_over_65536'] = True

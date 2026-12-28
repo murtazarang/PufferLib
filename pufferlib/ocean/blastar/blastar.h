@@ -101,7 +101,7 @@ void add_log(Blastar* env) {
     env->log.episode_length += env->tick;
     env->log.lives += env->player.lives;
     env->log.score += env->player.score;
-    env->log.perf += env->player.score / MAX_SCORE;
+    env->log.perf += fminf(env->player.score / (float)MAX_SCORE, 1.0f);
     env->log.kill_streak += env->kill_streak;
     env->log.vertical_closeness_rew += env->episode_log.vertical_closeness_rew;
     env->log.fired_bullet_rew += env->episode_log.fired_bullet_rew;

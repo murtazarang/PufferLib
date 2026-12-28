@@ -1034,10 +1034,10 @@ void c_step(Enduro* env) {
                 env->player_x -= movement_amount;
                 if (env->player_x < road_left) env->player_x = road_left;
                 break;
-        
+        }
+
         // Reset crashed_penalty
         env->crashed_penalty = 0.0f;
-        }
 
     } else {
 

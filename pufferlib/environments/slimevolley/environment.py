@@ -19,12 +19,14 @@ def make(name, render_mode='rgb_array', max_episode_steps=600, buf=None, seed=0)
 
     from slimevolleygym import SlimeVolleyEnv
     SlimeVolleyEnv.atari_mode = True
+    rng_state = np.random.get_state()
     env = SlimeVolleyEnv()
     env.t_limit = 5*max_episode_steps # SkipWrapper runs 5 frames per step
     env = SlimeVolleyMultiDiscrete(env)
     env = SkipWrapper(env, repeat_count=4)
     env = shimmy.GymV21CompatibilityV0(env=env)
     env = pufferlib.EpisodeStats(env)
+    np.random.set_state(rng_state)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
 
 # Agent.getObservation() order (slimevolleygym slimevolley.py:347-349)

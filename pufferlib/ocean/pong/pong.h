@@ -34,6 +34,7 @@ struct Pong {
     float ball_vy;
     unsigned int score_l;
     unsigned int score_r;
+    float episode_return;
     float width;
     float height;
     float paddle_width;
@@ -90,7 +91,7 @@ void c_close(Pong* env) {
 void add_log(Pong* env) {
     float score = (float)env->score_r - (float)env->score_l;
     env->log.episode_length += env->tick;
-    env->log.episode_return += score;
+    env->log.episode_return += env->episode_return;
     env->log.score += score;
     env->log.perf += (float)(env->score_r) / ((float)env->score_l + (float)env->score_r);
     env->log.n += 1;
@@ -103,8 +104,8 @@ void compute_observations(Pong* env) {
     env->observations[3] = env->ball_y / env->height;
     env->observations[4] = (env->ball_vx + env->ball_initial_speed_x) / (2 * env->ball_initial_speed_x);
     env->observations[5] = (env->ball_vy + env->ball_max_speed_y) / (2 * env->ball_max_speed_y);
-    env->observations[6] = env->score_l / env->max_score;
-    env->observations[7] = env->score_r / env->max_score;
+    env->observations[6] = env->score_l / (float)env->max_score;
+    env->observations[7] = env->score_r / (float)env->max_score;
 }
 
 void reset_round(Pong* env) {
@@ -122,6 +123,7 @@ void c_reset(Pong* env) {
     env->tick = 0;
     env->score_l = 0;
     env->score_r = 0;
+    env->episode_return = 0;
     compute_observations(env);
 }
 
@@ -179,6 +181,7 @@ void c_step(Pong* env) {
                 env->win = 1;
                 env->score_r += 1;
                 env->rewards[0] = 1; // agent wins
+                env->episode_return += env->rewards[0];
                 if (env->score_r == env->max_score) {
                     env->terminals[0] = 1;
                     compute_observations(env);
@@ -215,6 +218,7 @@ void c_step(Pong* env) {
                 env->win = 0;
                 env->score_l += 1;
                 env->rewards[0] = -1.0;
+                env->episode_return += env->rewards[0];
                 if (env->score_l == env->max_score) {
                     env->terminals[0] = 1;
                     compute_observations(env);
@@ -237,6 +241,7 @@ void c_step(Pong* env) {
         }
         compute_observations(env);
     }
+    env->episode_return += env->rewards[0];
 }
 
 typedef struct Client Client;

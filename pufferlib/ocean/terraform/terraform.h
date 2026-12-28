@@ -378,6 +378,7 @@ void c_reset(Terraform* env) {
     env->quadrants_solved = 0.0f;
     memset(env->stuck_count, 0, env->num_agents*sizeof(int));
     memcpy(env->quadrant_volume_deltas, env->volume_deltas, env->num_quadrants*sizeof(float));
+    memcpy(env->current_quadrant_deltas, env->quadrant_deltas, env->num_quadrants*sizeof(float));
     memset(env->complete_quadrants, 0, env->num_quadrants*sizeof(int));
 
     int num_quadrants_to_precomplete = rand_r(&env->rng) % 5 + 25; // e.g. 30 to 34
@@ -544,6 +545,7 @@ float scoop_dirt(Terraform* env, float x, float y, int bucket_atn, int agent_idx
     float delta_post = fabsf(map_height - target_height);
     float load_post = dozer->load;
     env->current_total_delta += (delta_post - delta_pre);
+    env->current_quadrant_deltas[env->grid_indices[scoop_idx]] += (delta_post - delta_pre);
     float normalize_value = (2*SCOOP_SIZE + 1)*(2*SCOOP_SIZE + 1) + 1;
     float reward = (delta_pre + env->reward_scale*load_pre) - (delta_post + env->reward_scale*load_post);
     reward /= normalize_value;
@@ -679,6 +681,11 @@ void c_step(Terraform* env) {
     bool solved = env->current_total_delta < 0.01f;
     if (solved || (env->max_episode_steps && env->tick >= env->max_episode_steps)) {
         memset(solved ? env->terminals : env->truncations, 1, env->num_agents);
+        float quadrant_progress = 0.0f;
+        for (int q = 0; q < env->num_quadrants; q++) {
+            float progress = 1.0f - env->current_quadrant_deltas[q] / fmaxf(env->quadrant_deltas[q], 0.01f);
+            quadrant_progress += fmaxf(0.0f, fminf(1.0f, progress)) / env->num_quadrants;
+        }
         for (int i = 0; i < env->num_agents; i++) {
             if (solved) {
                 env->agent_logs[i].episode_return += 1.0f - env->rewards[i];
@@ -686,6 +693,7 @@ void c_step(Terraform* env) {
             }
             env->agent_logs[i].score = env->delta_progress;
             env->agent_logs[i].perf = env->delta_progress;
+            env->agent_logs[i].quadrant_progress = quadrant_progress;
             add_log(env, &env->agent_logs[i]);
         }
         if (env->final_observations) {

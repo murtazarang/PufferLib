@@ -253,7 +253,7 @@ void split_asteroid(Asteroids *env, Asteroid *as) {
   as->velocity = direction1;
   as->radius = new_radius;
   as->radius_sq = new_radius * new_radius;
-  env->asteroids[new_index1] = (Asteroid){start_pos, direction2, new_radius};
+  env->asteroids[new_index1] = (Asteroid){start_pos, direction2, new_radius, new_radius * new_radius};
   env->asteroid_index = new_index2;
 
   // Generate shapes for the new asteroids
@@ -379,7 +379,7 @@ void compute_observations(Asteroids *env) {
 void add_log(Asteroids *env) {
   env->log.perf += env->score / 100.0f;
   env->log.score += env->score;
-  env->log.episode_length += env->tick;
+  env->log.episode_length += env->tick / env->frameskip;
   env->log.episode_return += env->episode_return;
   env->log.n++;
 }

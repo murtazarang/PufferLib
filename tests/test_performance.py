@@ -195,11 +195,11 @@ if __name__ == '__main__':
         batch_size=8, backend=Multiprocessing, zero_copy=False)
 
     from pufferlib import ocean
-    env_creator = ocean.env_creator('grid')
+    env_creator = ocean.env_creator('puffer_grid')
     #profile_emulation(env_creator)
 
     import cProfile
-    cProfile.run('profile_emulation(env_creator)', 'stats.profile')
+    cProfile.run('profile_puffer(env_creator, num_envs=1, backend=Serial)', 'stats.profile')
     import pstats
     from pstats import SortKey
     p = pstats.Stats('stats.profile')
@@ -235,7 +235,7 @@ if __name__ == '__main__':
         num_envs=1152, env_batch_size=48)
 
     from pufferlib import ocean
-    profile_all('Ocean Squared', ocean.env_creator('squared'),
+    profile_all('Ocean Squared', ocean.env_creator('puffer_squared'),
         num_envs=1152, env_batch_size=48)
 
     from pufferlib.environments import atari
@@ -278,7 +278,7 @@ if __name__ == '__main__':
         num_envs=36, num_workers=6, env_batch_size=12, zero_copy=False)
 
     from pufferlib import ocean
-    profile_all('Ocean Squared', ocean.env_creator('squared'),
+    profile_all('Ocean Squared', ocean.env_creator('puffer_squared'),
         num_envs=36, num_workers=6, env_batch_size=12, zero_copy=False)
 
     from pufferlib.environments import atari

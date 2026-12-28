@@ -7,8 +7,8 @@ import pufferlib
 from pufferlib.ocean.battle import binding
 
 class Battle(pufferlib.PufferEnv):
-    def __init__(self, num_envs=1, width=1920, height=1080, size_x=1.0,
-            size_y=1.0, size_z=1.0, num_agents=1024, num_factories=32,
+    def __init__(self, num_envs=1, width=1920, height=1080, size_x=4.0,
+            size_y=1.0, size_z=4.0, num_agents=1024, num_factories=32,
             num_armies=4, render_mode=None, log_interval=128, buf=None, seed=0):
         high = max(10, 2*size_x, 2*size_y, 2*size_z)
         self.single_observation_space = gymnasium.spaces.Box(low=-max(high, 4*num_agents), high=high,
@@ -23,6 +23,9 @@ class Battle(pufferlib.PufferEnv):
             raise pufferlib.APIUsageError('num_armies must be in [1, 8]')
         if num_agents % num_armies != 0:
             raise pufferlib.APIUsageError('num_agents must be a multiple of num_armies')
+        min_size = 0.5 + (2*(num_armies - 1))**0.5
+        if min(size_x, size_z) < min_size:
+            raise ValueError(f'size_x and size_z must be at least {min_size} for {num_armies} armies')
 
         super().__init__(buf)
         c_envs = []

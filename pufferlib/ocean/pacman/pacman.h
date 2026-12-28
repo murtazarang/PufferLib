@@ -128,6 +128,7 @@ typedef struct PacmanEnv {
 
         int step_count;
         int score;
+        float episode_return;
 
         Tile *game_map;
         float *pickup_obs;
@@ -156,7 +157,7 @@ typedef struct PacmanEnv {
 
 void add_log(PacmanEnv *env) {
     env->log.score += env->score;
-    env->log.episode_return += env->score;
+    env->log.episode_return += env->episode_return;
     env->log.episode_length += env->step_count;
     env->log.n++;
 }
@@ -342,6 +343,7 @@ static inline void reset_round(PacmanEnv *env) {
 
 void c_reset(PacmanEnv *env) {
     env->score = 0;
+    env->episode_return = 0;
     reset_round(env);
     compute_observations(env);
     update_interpolation(env);
@@ -562,6 +564,7 @@ void c_step(PacmanEnv *env) {
         ghost_move(env, &env->ghosts[i], old_player_pos);
     }
 
+    env->episode_return += env->rewards[0];
     compute_observations(env);
 
     if (env->player_caught || env->step_count >= env->max_episode_steps || env->remaining_pickups <= 0) {

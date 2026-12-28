@@ -160,10 +160,12 @@ void update_goals(OnlyFish* env) {
             goal->active = false;
 
             // Right now, you just get a reward of 1 for eating a star
-            env->log.episode_return += 1.0f - env->rewards[a];
             env->rewards[a] = 1.0f;
+        }
+        if (env->rewards[a] > 0) {
             env->log.perf += 1.0f;
             env->log.score += 1.0f;
+            env->log.episode_return += env->rewards[a];
             env->log.episode_length += agent->ticks_since_reward;
             agent->ticks_since_reward = 0;
             env->log.n++;

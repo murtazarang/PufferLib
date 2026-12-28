@@ -1426,19 +1426,9 @@ void step_towers(MOBA* env) {
 }
 
 void step_players(MOBA* env) {
-    // Clear rewards
-    for (int pid = 0; pid < NUM_PLAYERS; pid++) {
-        Reward* reward = &env->reward_components[pid];
-        reward->death = 0;
-        reward->xp = 0;
-        reward->distance = 0;
-        reward->tower = 0;
-    }
-
     for (int pid = 0; pid < NUM_PLAYERS; pid++) {
         Entity* player = &env->entities[pid];
         PlayerLog* log = &env->player_logs[pid];
-        Reward* reward = &env->reward_components[pid];
         // TODO: Is this needed?
         //if (rand() % 1024 == 0)
         //    spawn_player(env, player);
@@ -1522,7 +1512,10 @@ void step_players(MOBA* env) {
             float dest_x = player->x + player->move_modifier*env->agent_speed*vel_x;
             move_to(env->map, player, dest_y, dest_x);
         }
+    }
 
+    for (int pid = 0; pid < NUM_PLAYERS; pid++) {
+        Reward* reward = &env->reward_components[pid];
         float sum_reward = (
             reward->death +
             reward->xp +
@@ -1867,6 +1860,7 @@ void c_step(MOBA* env) {
     int agents = (env->script_opponents) ? NUM_PLAYERS/2 : NUM_PLAYERS;
     memset(env->terminals, 0, agents);
     memset(env->rewards, 0, agents*sizeof(float));
+    memset(env->reward_components, 0, NUM_PLAYERS*sizeof(Reward));
     for (int pid = 0; pid < NUM_ENTITIES; pid++) {
         Entity* entity = &env->entities[pid];
         entity->target_pid = -1;

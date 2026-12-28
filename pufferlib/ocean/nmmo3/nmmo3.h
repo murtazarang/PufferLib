@@ -1027,7 +1027,10 @@ void compute_obs(MMO* env, int start_pid, int end_pid) {
 int safe_tile(MMO* env, int delta) {
     bool valid = false;
     int idx;
-    while (!valid) {
+    for (int tries = 1; !valid; tries++) {
+        if (tries % (env->width * env->height) == 0) {
+            delta -= 1;
+        }
         valid = true;
         idx = rand_r(&env->rng) % (env->width * env->height);
         char tile = env->terrain[idx];

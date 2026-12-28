@@ -3,6 +3,7 @@
 // Run with: ./drone
 
 #include "drone.h"
+#include "render.h"
 #include "puffernet.h"
 #include <time.h>
 
@@ -99,16 +100,12 @@ void generate_dummy_actions(DroneEnv *env) {
 #ifdef __EMSCRIPTEN__
 typedef struct {
     DroneEnv *env;
-    LinearContLSTM *net;
-    Weights *weights;
 } WebRenderArgs;
 
 void emscriptenStep(void *e) {
     WebRenderArgs *args = (WebRenderArgs *)e;
     DroneEnv *env = args->env;
-    LinearContLSTM *net = args->net;
 
-    forward_linearcontlstm(net, env->observations, env->actions);
     c_step(env);
     c_render(env);
     return;
@@ -151,14 +148,11 @@ int main() {
         return 0;
     }
 
-    init(env);
     c_reset(env);
 
 #ifdef __EMSCRIPTEN__
     WebRenderArgs *args = calloc(1, sizeof(WebRenderArgs));
     args->env = env;
-    args->net = net;
-    args->weights = weights;
     web_args = args;
 
     emscripten_set_main_loop_arg(emscriptenStep, args, 0, true);

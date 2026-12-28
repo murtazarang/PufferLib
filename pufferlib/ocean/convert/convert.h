@@ -159,14 +159,16 @@ void c_step(Convert* env) {
             }
             if (factory->item == agent->item) {
                 agent->item = (agent->item + 1) % env->num_resources;
-                env->log.perf += 1.0f;
-                env->log.score += 1.0f;
-                env->log.episode_return += 1.0f - env->rewards[i];
-                env->log.episode_length += agent->episode_length;
-                env->log.n++;
                 env->rewards[i] = 1.0f;
-                agent->episode_length = 0;
             }
+        }
+        if (env->rewards[i] > 0) {
+            env->log.perf += 1.0f;
+            env->log.score += 1.0f;
+            env->log.episode_return += env->rewards[i];
+            env->log.episode_length += agent->episode_length;
+            env->log.n++;
+            agent->episode_length = 0;
         }
     }
     for (int f=0; f<env->num_factories; f++) {

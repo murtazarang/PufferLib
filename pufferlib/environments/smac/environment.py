@@ -19,9 +19,9 @@ def make(name, max_episode_steps=None, buf=None, seed=0):
     env = parallel_env(max_episode_steps, map_name=name)
     env.env.episode_limit = env.max_cycles
     env.reset = functools.partial(reset, env, env.reset)
-    env.step = functools.partial(step, env, env.step)
     env = pufferlib.PettingZooTruncatedWrapper(env)
     env = pufferlib.MultiagentEpisodeStats(env)
+    env.step = functools.partial(step, env.env.env, env.step)
     return pufferlib.emulation.PettingZooPufferEnv(env, buf=buf)
 
 def reset(env, smac_reset, seed=None):
@@ -48,8 +48,9 @@ def step(env, smac_step, actions):
     cuts = game.timeouts + game.force_restarts
     wins = game.battles_won
     obs, rewards, terminals, truncations, infos = smac_step(actions)
-    for agent in infos:
-        infos[agent]['battle_won'] = game.battles_won - wins
+    if not env.agents:
+        for agent in env.possible_agents:
+            infos.setdefault(agent, {})['battle_won'] = game.battles_won - wins
 
     if game.timeouts + game.force_restarts > cuts:
         for agent in terminals:

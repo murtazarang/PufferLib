@@ -469,6 +469,8 @@ int make_move(CGo* env, int pos, int player){
 
     // Check for captures
     bool captured = false;
+    int capture_count = env->capture_count[player - 1];
+    float reward = env->rewards[0];
     for (int i = 0; i < affected_count; i++) {
         int root = find(env->temp_groups, affected_groups[i]);
         if (env->temp_board_states[root] == 3 - player && env->temp_groups[root].liberties == 0) {
@@ -484,6 +486,8 @@ int make_move(CGo* env, int pos, int player){
         }
         // Check for ko rule violation
         if(is_ko(env)) {
+            env->capture_count[player - 1] = capture_count;
+            env->rewards[0] = reward;
             return 0;
         }
     }
@@ -492,6 +496,7 @@ int make_move(CGo* env, int pos, int player){
     if (env->temp_groups[root].liberties == 0) {
         return 0;
     }
+    memcpy(env->previous_board_state, env->board_states, sizeof(int) * (env->grid_size) * (env->grid_size));
     memcpy(env->board_states, env->temp_board_states, sizeof(int) * (env->grid_size) * (env->grid_size));
     memcpy(env->groups, env->temp_groups, sizeof(Group) * (env->grid_size) * (env->grid_size));
     return 1;
@@ -679,10 +684,9 @@ void c_step(CGo* env) {
         env->rewards[0] = env->reward_move_pass;
         enemy_greedy_hard(env);
     } else if (action >= MOVE_MIN && action <= (env->grid_size)*(env->grid_size)) {
-        memcpy(env->previous_board_state, env->board_states, sizeof(int) * (env->grid_size) * (env->grid_size));
         if(make_move(env, action-1, 1)) {
             env->moves_made++;
-            env->rewards[0] = env->reward_move_valid;
+            env->rewards[0] += env->reward_move_valid;
             enemy_greedy_hard(env);
 
         } else {

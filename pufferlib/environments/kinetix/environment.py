@@ -103,7 +103,7 @@ def env_creator(name="kinetix-symbolic-discrete"):
 
 
 def make(name, *args, **kwargs):
-    return KinetixPufferEnv(*args, **kwargs)
+    return env_creator(name)(*args, **kwargs)
 
 
 class KinetixPufferEnv(pufferlib.emulation.GymnaxPufferEnv):

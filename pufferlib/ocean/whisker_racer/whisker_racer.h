@@ -85,8 +85,6 @@ typedef struct WhiskerRacer {
     int height;
     float score;
     int tick;
-    int max_score;
-    int half_max_score;
     int frameskip;
     int render;
     int continuous;
@@ -157,7 +155,7 @@ void add_log(WhiskerRacer* env) {
     }
     env->log.episode_return += env->score;
     env->log.score += env->score;
-    env->log.perf += env->score / (float)env->max_score;
+    env->log.perf += env->total_sectors_crossed / (float)NUM_RADIAL_SECTORS;
     env->log.n += 1;
 }
 
@@ -1005,8 +1003,8 @@ void c_step(WhiskerRacer* env) {
     env->rewards[0] = 0.0;
 
     float action = env->actions[0];
+    env->tick += 1;
     for (int i = 0; i < env->frameskip; i++) {
-        env->tick += 1;
         step_frame(env, action);
         if (env->terminals[0]) {
             break;

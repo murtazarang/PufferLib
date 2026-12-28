@@ -478,10 +478,10 @@ void step_frame(Breakout* env, float action) {
 void c_step(Breakout* env) {
     env->terminals[0] = 0;
     env->rewards[0] = 0.0;
+    env->tick += 1;
 
     float action = env->actions[0];
     for (int i = 0; i < env->frameskip; i++) {
-        env->tick += 1;
         step_frame(env, action);
         if (env->terminals[0]) {
             return;
