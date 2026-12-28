@@ -1,12 +1,11 @@
 import sys
-import gym
+import gymnasium
 
 import pufferlib
-import pufferlib.utils
 
 def test_suppress():
-    with pufferlib.utils.Suppress():
-        gym.make('Breakout-v4')
+    with pufferlib.Suppress():
+        gymnasium.make('CartPole-v1')
         print('stdout (you should not see this)', file=sys.stdout)
         print('stderr (you should not see this)', file=sys.stderr)
 

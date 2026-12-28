@@ -1,7 +1,13 @@
 #include "whisker_racer.h"
 
 #define Env WhiskerRacer
+#define MY_SEED
 #include "../env_binding.h"
+
+static void my_seed(Env* env, uint64_t seed) {
+    env->rng = seed;
+    env->track.total_points = 0;
+}
 
 static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->frameskip = unpack(kwargs, "frameskip");
@@ -32,9 +38,7 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->ftmp4 = unpack(kwargs, "ftmp4");
     env->mode7 = unpack(kwargs, "mode7");
     env->render_many = unpack(kwargs, "render_many");
-    env->rng = unpack(kwargs, "rng");
     env->method = unpack(kwargs, "method");
-    env->i = unpack(kwargs, "i");
 
     init(env);
     return 0;

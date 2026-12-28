@@ -6,7 +6,7 @@ from pufferlib.ocean.trash_pickup import binding
 
 class TrashPickupEnv(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None, report_interval=1, buf=None, 
-                 grid_size=10, num_agents=3, num_trash=15, num_bins=2, max_steps=300, agent_sight_range=5, seed=0):
+                 grid_size=10, num_agents=3, num_trash=15, num_bins=2, max_episode_steps=300, agent_sight_range=5, seed=0):
         # Env Setup
         self.render_mode = render_mode
         self.report_interval = report_interval
@@ -27,9 +27,9 @@ class TrashPickupEnv(pufferlib.PufferEnv):
             raise ValueError("num_bins must be an int > 0")
         self.num_bins = num_bins
 
-        if not isinstance(max_steps, int) or max_steps < 10:
-            raise ValueError("max_steps must be an int >= 10")
-        self.max_steps = max_steps
+        if not isinstance(max_episode_steps, int) or max_episode_steps < 10:
+            raise ValueError("max_episode_steps must be an int >= 10")
+        self.max_episode_steps = max_episode_steps
 
         if not isinstance(agent_sight_range, int) or agent_sight_range < 2:
             raise ValueError("agent sight range must be an int >= 2")
@@ -73,7 +73,7 @@ class TrashPickupEnv(pufferlib.PufferEnv):
                 grid_size=grid_size,
                 num_trash=num_trash,
                 num_bins=num_bins,
-                max_steps=max_steps,
+                max_steps=max_episode_steps,
                 agent_sight_range=agent_sight_range,
             )
             c_envs.append(env_id)
@@ -107,7 +107,7 @@ class TrashPickupEnv(pufferlib.PufferEnv):
 
 def test_performance(timeout=10, atn_cache=1024):
     env = TrashPickupEnv(num_envs=1024, grid_size=10, num_agents=4,
-        num_trash=20, num_bins=1, max_steps=150, agent_sight_range=5)
+        num_trash=20, num_bins=1, max_episode_steps=150, agent_sight_range=5)
  
     env.reset()
     tick = 0

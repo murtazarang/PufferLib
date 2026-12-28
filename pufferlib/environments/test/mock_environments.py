@@ -1,64 +1,15 @@
 from pdb import set_trace as T
 import numpy as np
 
-import time
-import hashlib
 from functools import partial
 
 import gymnasium as gym
 from gymnasium.spaces import Box, Discrete, Dict, Tuple
 from pettingzoo.utils.env import ParallelEnv
 
-import pufferlib
-import pufferlib.emulation
-import pufferlib.utils
-
 
 HIGH = 100
 LOW = 0
-
-def make_performance_env(delay=0, bandwidth=1):
-    return pufferlib.emulation.PettingZooPufferEnv(
-        env_creator=PerformanceEnv,
-        env_args=[delay, bandwidth],
-    )
-
-class PerformanceEnv:
-    def __init__(self, delay=0, bandwith=1):
-        self.agents = [1]
-        self.possible_agents = [1]
-        self.done = False
-
-        self.delay = delay
-        assert bandwith > 0
-        self.bandwidth = bandwith
-
-    def reset(self, seed=None):
-        return {1: self.observation_space(1).sample()}, {1: {}}
-
-    def step(self, actions):
-        obs = {1: np.array([0], dtype=np.float32)}
-        rewards = {1: 1}
-        dones = {1: False}
-        truncateds = {1: False}
-        infos = {1: {}}
-
-        # Busy wait so process does not swap on sleep
-        end = time.perf_counter() + self.delay
-        while time.perf_counter() < end:
-            pass
-
-        return obs, rewards, dones, truncateds, infos
-
-    def observation_space(self, agent):
-        return Box(
-            low=-2**20, high=2**20,
-            shape=(self.bandwidth,), dtype=np.float32
-        )
-
-    def action_space(self, agent):
-        return Discrete(2)
-    
 
 ### Other Mock environments and utilities
 def _agent_str_to_int(agent):
@@ -99,7 +50,6 @@ class GymnasiumTestEnv(gym.Env):
 
     def reset(self, seed=None):
         self.tick = 0
-        self.rng = pufferlib.utils.RandomState(seed)
 
         ob = _sample_space('agent_1', self.tick, self.observation_space)
         return ob, {}
@@ -156,15 +106,6 @@ class TestEnv(ParallelEnv):
             dones[kill] = True
             truncateds[kill] = False
             infos[kill] = {'dead': True}
-
-        # TODO: Fix this
-        assert self.spawn_per_tick == 0
-        for spawn in range(self.spawn_per_tick):
-            # TODO: Make pufferlib check if an agent respawns on the
-            # Same tick as it dies (is this good or bad?)
-            spawn = self.rng.choice(self.possible_agents)
-            if spawn not in self.agents + dead:
-                self.agents.append(spawn)
 
         for agent in self.agents:
             obs[agent] = _sample_space(agent, self.tick, self.single_observation_space)

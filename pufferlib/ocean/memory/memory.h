@@ -29,7 +29,7 @@ typedef struct {
 } Memory;
 
 void c_reset(Memory* env) {
-    env->goal = (rand()%2 == 0) ? -1 : 1;
+    env->goal = (rand_r(&env->rng)%2 == 0) ? -1 : 1;
     env->observations[0] = env->goal;
     env->tick = 0;
 }
@@ -52,6 +52,9 @@ void c_step(Memory* env) {
 	val = 1.0f;
     }
 
+    if (env->final_observations) {
+        env->final_observations[0] = env->observations[0];
+    }
     c_reset(env);
     env->rewards[0] = val;
     env->terminals[0] = 1;

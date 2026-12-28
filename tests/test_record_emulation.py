@@ -1,8 +1,8 @@
 import pufferlib.emulation
 
-from pufferlib.environments.ocean import env_creator
+from pufferlib.ocean import env_creator
 
-env = env_creator('spaces')()
+env = env_creator('puffer_spaces')()
 env.reset()
 env.step([1,0])
 breakpoint()

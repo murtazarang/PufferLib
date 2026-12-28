@@ -91,6 +91,7 @@ struct CCpr {
   int obs_size;
 
   int tick;
+  int max_episode_steps;
 
   float reward_food;
   float reward_move;
@@ -118,11 +119,12 @@ struct CCpr {
 };
 
 void add_log(CCpr *env, Log *log) {
-  env->log.perf = fmaxf(0, 1.0 - 0.01*log->alive_steps);
+  env->log.perf += fmaxf(0, 1.0 - 0.01*log->alive_steps);
   env->log.episode_return += log->episode_return;
   env->log.score += log->score;
   env->log.moves += log->moves / log->alive_steps;
   env->log.alive_steps += log->alive_steps;
+  env->log.food_nb += env->foods->size;
   env->log.n += 1;
 }
 
@@ -136,7 +138,6 @@ void init_ccpr(CCpr *env) {
       (uint8_t *)calloc((env->width * env->height + 7) / 8, sizeof(uint8_t));
   env->foods = allocate_foodlist(env->width * env->height);
   env->agent_logs = (Log *)calloc(env->num_agents, sizeof(Log));
-  env->masks = (unsigned char *)calloc(env->num_agents, sizeof(unsigned char));
 }
 
 void allocate_ccpr(CCpr *env) {
@@ -149,6 +150,7 @@ void allocate_ccpr(CCpr *env) {
   env->terminals =
       (unsigned char *)calloc(env->num_agents, sizeof(unsigned char));
   env->truncations = (unsigned char*)calloc(env->num_agents, sizeof(unsigned char));
+  env->masks = (unsigned char *)calloc(env->num_agents, sizeof(unsigned char));
   init_ccpr(env);
 }
 
@@ -157,7 +159,6 @@ void c_close(CCpr *env) {
   free(env->agents);
   free(env->interactive_food_agent_count);
   free_foodlist(env->foods);
-  free(env->masks);
   free(env->agent_logs);
 }
 
@@ -167,6 +168,7 @@ void free_CCpr(CCpr *env) {
   free(env->rewards);
   free(env->terminals);
   free(env->truncations);
+  free(env->masks);
   c_close(env);
 }
 
@@ -197,8 +199,8 @@ void spawn_food(CCpr *env, int food_type) {
   // Randomly spawns such food in the grid
   int idx, tile;
   do {
-    int r = rand() % (env->height - 1);
-    int c = rand() % (env->width - 1);
+    int r = rand_r(&env->rng) % (env->height - 1);
+    int c = rand_r(&env->rng) % (env->width - 1);
     idx = r * env->width + c;
     tile = env->grid[idx];
   } while (tile != EMPTY);
@@ -254,12 +256,12 @@ void spawn_foods(CCpr *env) {
         switch (env->grid[idx]) {
         // %Chance spawning new food
         case NORMAL_FOOD:
-          if ((rand() / (double)RAND_MAX) < env->food_base_spawn_rate) {
+          if ((rand_r(&env->rng) / (double)RAND_MAX) < env->food_base_spawn_rate) {
             add_food(env, grid_idx, env->grid[idx]);
           }
           break;
         case INTERACTIVE_FOOD:
-          if ((rand() / (double)RAND_MAX) <
+          if ((rand_r(&env->rng) / (double)RAND_MAX) <
               (env->food_base_spawn_rate / 10.0)) {
             add_food(env, grid_idx, env->grid[idx]);
           }
@@ -292,7 +294,7 @@ void compute_observations(CCpr *env) {
   for (int i = 0; i < env->num_agents; i++) {
     Agent *agent = &env->agents[i];
     // env->observations[env->vision_window*env->vision_window + i*env->obs_size] = agent->hp;
-    if (agent->hp == 0) {
+    if (agent->r < 0) {
       continue;
     }
     int obs_offset = i * env->obs_size;
@@ -385,7 +387,7 @@ void spawn_agent(CCpr *env, int i){
 
   bool allocated = false;
   while (!allocated) {
-    adr = rand() % (env->height * env->width);
+    adr = rand_r(&env->rng) % (env->height * env->width);
     if (env->grid[adr] == EMPTY) {
       int r = adr / env->width;
       int c = adr % env->width;
@@ -401,7 +403,6 @@ void spawn_agent(CCpr *env, int i){
 void c_reset(CCpr *env) {
   env->tick = 0;
   memset(env->agent_logs, 0, env->num_agents * sizeof(Log));
-  env->log = (Log){0};
   env->foods->size = 0;
   memset(env->foods->indexes, 0, env->width * env->height * sizeof(int));
   // make_grid_from_scratch(env);
@@ -413,8 +414,6 @@ void c_reset(CCpr *env) {
 
   init_foods(env);
   memset(env->observations, 0, env->num_agents * env->obs_size * sizeof(unsigned char));
-  //memset(env->truncations, 0, env->num_agents * sizeof(unsigned char));
-  memset(env->masks, 1, env->num_agents * sizeof(unsigned char));
   compute_observations(env);
 }
 
@@ -425,6 +424,9 @@ void reward_agents_near(CCpr *env, int food_index) {
   // TODO: could iterate over neighbors of food index and check if is agent
   // (remove iteration cost)
   for (int i = 0; i < env->num_agents; i++) {
+    if (env->agents[i].hp == 0) {
+      continue;
+    }
     int ac = env->agents[i].c;
     int ar = env->agents[i].r;
 
@@ -555,8 +557,8 @@ void c_step(CCpr *env) {
          (env->width * env->height + 7) / 8);
 
   for (int i = 0; i < env->num_agents; i++) {
-    if (env->agents[i].hp == 0) {
-      env->masks[i] = 0;
+    env->masks[i] = env->agents[i].hp > 0;
+    if (!env->masks[i]) {
       clear_agent(env, i);
       continue;
     }
@@ -595,14 +597,20 @@ void c_step(CCpr *env) {
   env->agent_logs[i].food_nb = env->foods->size;
   env->agent_logs[i].alive_steps = env->tick;
   */
-  env->log.food_nb = env->foods->size;
   compute_observations(env);
-  if (alive_agents == 0 || env->tick > 1000) {
-    for (int i = 0; i < env->num_agents; i++) env->truncations[i] = env->agents[i].hp > 0;
-    c_reset(env);
-    if (alive_agents == 0) {
-      memset(env->terminals, 1, env->num_agents * sizeof(unsigned char)); 
+  bool done = alive_agents == 0 || env->tick >= env->max_episode_steps;
+  for (int i = 0; i < env->num_agents; i++) {
+    if (done && env->agents[i].hp > 0) {
+      env->truncations[i] = 1;
+      add_log(env, &env->agent_logs[i]);
     }
+    if (env->final_observations && (env->terminals[i] || env->truncations[i])) {
+      memcpy(env->final_observations + i * env->obs_size,
+             env->observations + i * env->obs_size, env->obs_size);
+    }
+  }
+  if (done) {
+    c_reset(env);
   }
 }
 

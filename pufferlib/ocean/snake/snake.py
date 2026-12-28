@@ -34,7 +34,7 @@ class Snake(pufferlib.PufferEnv):
         self.report_interval = report_interval
 
         self.single_observation_space = gymnasium.spaces.Box(
-            low=0, high=2, shape=(2*vision+1, 2*vision+1), dtype=np.int8)
+            low=0, high=7, shape=(2*vision+1, 2*vision+1), dtype=np.int8)
         self.single_action_space = gymnasium.spaces.Discrete(4)
         self.num_agents = sum(num_snakes)
         self.render_mode = render_mode

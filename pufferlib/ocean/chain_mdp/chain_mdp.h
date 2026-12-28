@@ -35,6 +35,7 @@ typedef struct {
     unsigned int rng;
     int size;
     int tick;
+    float episode_return;
     unsigned char state; 
 
     Texture2D puffer; 
@@ -61,9 +62,9 @@ void free_allocated(Chain* env) {
 
 void add_log(Chain* env) {
     env->log.perf += (env->rewards[0] == STATEN_REWARD) ? 1 : 0;
-    env->log.score += env->rewards[0];
+    env->log.score += env->episode_return;
     env->log.episode_length += env->tick;
-    env->log.episode_return += env->rewards[0];
+    env->log.episode_return += env->episode_return;
     env->log.n++;
 }
 
@@ -72,6 +73,7 @@ void c_reset(Chain* env) {
     env->observations[0] = 1;
     env->state = 1;
     env->tick = 0;
+    env->episode_return = 0;
 }
 
 // Required function
@@ -94,10 +96,14 @@ void c_step(Chain* env) {
     } else if (env->state == env->size -1) {
         env->rewards[0] = STATEN_REWARD;
     }
+    env->episode_return += env->rewards[0];
 
     // Episode is over at N+9 steps
     if (env->tick == env->size + 9) {
         env->truncations[0] = 1;
+        if (env->final_observations) {
+            env->final_observations[0] = env->observations[0];
+        }
         add_log(env);
         c_reset(env);
         return;

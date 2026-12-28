@@ -10,6 +10,7 @@ void interactive() {
     LinearLSTM* net = make_linearlstm(weights, 1, 42, logit_sizes, 1);
 
     CConnect4 env = {
+        .rng = 42,
     };
     allocate_cconnect4(&env);
     c_reset(&env);
@@ -54,6 +55,7 @@ void interactive() {
 void performance_test() {
     long test_time = 10;
     CConnect4 env = {
+        .rng = 42,
     };
     allocate_cconnect4(&env);
     c_reset(&env);

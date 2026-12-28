@@ -8,7 +8,7 @@ import torch
 
 class SlimeVolley(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None, log_interval=128, buf=None, seed=0,
-                 num_agents=1):
+                 num_agents=1, max_episode_steps=3001):
         assert num_agents in {1, 2}, "num_agents must be 1 or 2"
         num_obs = 12
         self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
@@ -20,6 +20,7 @@ class SlimeVolley(pufferlib.PufferEnv):
         self.log_interval = log_interval
 
         super().__init__(buf)
+        self.actions = self.actions.astype(np.float32)
         c_envs = []
         for i in range(num_envs):
             c_env = binding.env_init(
@@ -31,7 +32,8 @@ class SlimeVolley(pufferlib.PufferEnv):
                 self.masks[i*num_agents:(i+1)*num_agents],
                 None if self.final_observations is None else self.final_observations[i*num_agents:(i+1)*num_agents],
                 1 + seed*num_envs + i,
-                num_agents=num_agents
+                num_agents=num_agents,
+                max_episode_steps=max_episode_steps
                 )
             c_envs.append(c_env)
 

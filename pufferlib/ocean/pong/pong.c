@@ -23,6 +23,7 @@ void demo() {
         .max_score = 21,
         .frameskip = 1,
         .continuous = 0,
+        .rng = 1,
     };
     allocate(&env);
     c_reset(&env);
@@ -75,6 +76,7 @@ void test_performance(int timeout) {
         .max_score = 21,
         .frameskip = 1,
         .continuous = 0,
+        .rng = 1,
     };
     allocate(&env);
     c_reset(&env);

@@ -127,7 +127,8 @@ void demo(int grid_size) {
         .komi = 7.5,
         .reward_move_pass = -0.25,
         .reward_move_invalid = -0.1,
-        .reward_move_valid = 0.1
+        .reward_move_valid = 0.1,
+        .rng = 1,
     };
 
     Weights* weights = load_weights("resources/go/go_weights.bin", 254867);
@@ -205,7 +206,8 @@ void performance_test() {
         .komi = 7.5,
 	.reward_move_pass = -0.25,
 	.reward_move_invalid = -0.1,
-	.reward_move_valid = 0.1
+	.reward_move_valid = 0.1,
+	.rng = 1,
     };
     allocate(&env);
     c_reset(&env);

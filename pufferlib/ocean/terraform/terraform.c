@@ -180,8 +180,7 @@ void forward(TerraformNet* net, float* observations, int* actions, int vision_si
 void demo() {
     Weights* weights = load_weights("resources/terraform/puffer_terraform_weights.bin", 2476814);
     TerraformNet* net = init_terranet(weights, 1, 11, 6);
-    srand(time(NULL));
-    Terraform env = {.size = 64, .num_agents = 1, .reset_frequency = 8192, .reward_scale = 0.04f};
+    Terraform env = {.size = 64, .num_agents = 1, .max_episode_steps = 8192, .reward_scale = 0.04f, .rng = time(NULL)};
     allocate(&env);
 
     c_reset(&env);
@@ -217,8 +216,9 @@ void test_performance(int timeout) {
     Terraform env = {
         .size = 64,
         .num_agents = 8,
-        .reset_frequency = 512,
+        .max_episode_steps = 512,
         .reward_scale = 0.01f,
+        .rng = time(NULL),
     };
     allocate(&env);
     c_reset(&env);

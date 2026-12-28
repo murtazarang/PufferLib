@@ -9,6 +9,7 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->use_deck_obs = unpack(kwargs, "use_deck_obs");
     env->n_noise_obs = unpack(kwargs, "n_noise_obs");
     env->n_init_garbage = unpack(kwargs, "n_init_garbage");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init(env);
     return 0;
 }

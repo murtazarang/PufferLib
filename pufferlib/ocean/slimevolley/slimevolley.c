@@ -19,16 +19,16 @@ void abranti_simple_policy(float* obs, float* action) {
     action[2] = 1.0f; // always jump
 }
 
-void random_policy(float* obs, float* action) {
-    action[0] = 2*randf() - 1;
-    action[1] = 2*randf() - 1;
-    action[2] = 2*randf() - 1;
+void random_policy(float* obs, float* action, unsigned int* rng) {
+    action[0] = 2*randf(rng) - 1;
+    action[1] = 2*randf(rng) - 1;
+    action[2] = 2*randf(rng) - 1;
 }
 
 int main() {
     int num_obs = 12;
     int num_actions = 3;
-    SlimeVolley env = {.num_agents = 1};
+    SlimeVolley env = {.num_agents = 1, .max_episode_steps = 3001, .rng = 1};
     init(&env);
     env.observations = (float*)calloc(env.num_agents*num_obs, sizeof(float));
     env.actions = (float*)calloc(num_actions*env.num_agents, sizeof(float));

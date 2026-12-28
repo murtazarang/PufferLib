@@ -10,8 +10,6 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->car_height = unpack(kwargs, "car_height");
     env->max_enemies = unpack(kwargs, "max_enemies");
     env->continuous = unpack(kwargs, "continuous");
-    env->seed = env->rng;
-    env->rng_state = env->rng;
 
     return 0;
 }

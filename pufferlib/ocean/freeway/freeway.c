@@ -22,6 +22,7 @@ int main() {
         .use_dense_rewards=1,
         .env_randomization=1,
         .enable_human_player=1,
+        .rng=42,
     };
     allocate(&env);
 

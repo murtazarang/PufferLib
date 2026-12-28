@@ -30,7 +30,8 @@ typedef struct {
 
 void c_reset(Template* env) {
     env->x = 0;
-    env->goal = (rand()%2 == 0) ? env->size : -env->size;
+    env->goal = (rand_r(&env->rng)%2 == 0) ? env->size : -env->size;
+    env->observations[0] = env->goal > 0;
 }
 
 void c_step(Template* env) {
@@ -42,19 +43,22 @@ void c_step(Template* env) {
         env->x += 1;
     }
     if (env->x == env->goal) {
-        c_reset(env);
         env->rewards[0] = 1;
         env->terminals[0] = 1;
         env->log.score += 1;
         env->log.n += 1;
     } else if (env->x == -env->goal) {
-        c_reset(env);
         env->rewards[0] = -1;
         env->terminals[0] = 1;
         env->log.score -= 1;
         env->log.n += 1;
     }
-    env->observations[0] = (env->goal > 0) ? 1 : -1;
+    if (env->terminals[0]) {
+        if (env->final_observations) {
+            env->final_observations[0] = env->observations[0];
+        }
+        c_reset(env);
+    }
 }
 
 void c_render(Template* env) {

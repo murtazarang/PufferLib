@@ -23,7 +23,7 @@ class PySquared(pufferlib.PufferEnv):
     # Required keyword arguments: render_mode, buf, seed
     def __init__(self, render_mode='ansi', size=11, buf=None, seed=0):
         # Required attributes below
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        self.single_observation_space = gymnasium.spaces.Box(low=0, high=2,
             shape=(size*size,), dtype=np.uint8)
         self.single_action_space = gymnasium.spaces.Discrete(5)
         self.render_mode = render_mode
@@ -34,16 +34,19 @@ class PySquared(pufferlib.PufferEnv):
 
         # Add anything else you want
         self.size = size
+        self.rng = np.random.default_rng(1 + seed)
 
     # All methods below are required with the signatures shown
-    def reset(self, seed=0):
+    def reset(self, seed=None):
+        if seed is not None:
+            self.rng = np.random.default_rng(1 + seed)
         self.observations[0, :] = EMPTY
         self.observations[0, self.size*self.size//2] = AGENT
         self.r = self.size//2
         self.c = self.size//2
         self.tick = 0
         while True:
-            target_r, target_c = np.random.randint(0, self.size, 2)
+            target_r, target_c = self.rng.integers(0, self.size, 2)
             if target_r != self.r or target_c != self.c:
                 self.observations[0, target_r*self.size + target_c] = TARGET
                 break
@@ -56,6 +59,7 @@ class PySquared(pufferlib.PufferEnv):
 
         # Note that terminals, rewards, etc. are updated in-place
         self.terminals[0] = False
+        self.truncations[0] = False
         self.rewards[0] = 0
 
         self.observations[0, self.r*self.size + self.c] = EMPTY
@@ -72,8 +76,7 @@ class PySquared(pufferlib.PufferEnv):
         # Info is a list of dictionaries
         info = []
         pos = self.r*self.size + self.c
-        if (self.tick > 3*self.size
-                or self.r < 0
+        if (self.r < 0
                 or self.c < 0
                 or self.r >= self.size
                 or self.c >= self.size):
@@ -85,6 +88,11 @@ class PySquared(pufferlib.PufferEnv):
             self.terminals[0] = True
             self.rewards[0] = 1.0
             info = [{'reward': 1.0}]
+            self.reset()
+        elif self.tick > 3*self.size:
+            self.truncations[0] = True
+            self.rewards[0] = -1.0
+            info = [{'reward': -1.0}]
             self.reset()
         else:
             self.observations[0, pos] = AGENT

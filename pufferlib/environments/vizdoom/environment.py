@@ -12,7 +12,7 @@ import pufferlib.environments
 def env_creator(name='doom'):
     return functools.partial(make, name)
 
-def make(name, framestack=1, render_mode='rgb_array', buf=None, seed=0):
+def make(name, framestack=1, render_mode='rgb_array', max_episode_steps=None, buf=None, seed=0):
     '''Atari creation function with default CleanRL preprocessing based on Stable Baselines3 wrappers'''
     if name == 'doom':
         name = 'VizdoomHealthGatheringSupreme-v1'
@@ -30,6 +30,10 @@ def make(name, framestack=1, render_mode='rgb_array', buf=None, seed=0):
     from vizdoom import gymnasium_wrapper
     with pufferlib.Suppress():
         env = gym.make(name, render_mode=render_mode, screen_resolution='RES_160X120', screen_format='GRAY8')
+
+    # None keeps the timeout of the scenario
+    if max_episode_steps is not None:
+        env.unwrapped.game.set_episode_timeout(max_episode_steps*env.unwrapped.frame_skip)
 
     env = DoomWrapper(env) # Don't use standard postprocessor
 
@@ -64,4 +68,7 @@ class DoomWrapper(gym.Wrapper):
 
     def step(self, action):
         obs, reward, terminal, truncated, info = self.env.step(action)
+        if truncated:
+            # ViZDoom also reports its timeout as terminal
+            terminal = self.env.game.is_player_dead()
         return obs['screen'][::2, ::2], reward, terminal, truncated, info

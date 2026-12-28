@@ -40,13 +40,13 @@ void move_target(Drone *agent) {
   }
 }
 
-void set_target_idle(Drone* agent) {
+void set_target_idle(Drone* agent, unsigned int* rng) {
   agent->target->pos =
-      (Vec3){rndf(-MARGIN_X, MARGIN_X), rndf(-MARGIN_Y, MARGIN_Y),
-             rndf(-MARGIN_Z, MARGIN_Z)};
+      (Vec3){rndf(-MARGIN_X, MARGIN_X, rng), rndf(-MARGIN_Y, MARGIN_Y, rng),
+             rndf(-MARGIN_Z, MARGIN_Z, rng)};
   agent->target->vel =
-      (Vec3){rndf(-V_TARGET, V_TARGET), rndf(-V_TARGET, V_TARGET),
-             rndf(-V_TARGET, V_TARGET)};
+      (Vec3){rndf(-V_TARGET, V_TARGET, rng), rndf(-V_TARGET, V_TARGET, rng),
+             rndf(-V_TARGET, V_TARGET, rng)};
 }
 
 void set_target_hover(Drone* agent) {
@@ -69,11 +69,11 @@ void set_target_orbit(Drone* agent, int idx, int num_agents) {
   agent->target->vel = (Vec3){0.0f, 0.0f, 0.0f};
 }
 
-void set_target_follow(Drone* agents, int idx) {
+void set_target_follow(Drone* agents, int idx, unsigned int* rng) {
   Drone *agent = &agents[idx];
 
   if (idx == 0) {
-    set_target_idle(agent);
+    set_target_idle(agent, rng);
   } else {
     agent->target->pos = agents[0].target->pos;
     agent->target->vel = agents[0].target->vel;
@@ -89,9 +89,9 @@ void set_target_cube(Drone* agent, int idx) {
   agent->target->vel = (Vec3){0.0f, 0.0f, 0.0f};
 }
 
-void set_target_congo(Drone* agents, int idx) {
+void set_target_congo(Drone* agents, int idx, unsigned int* rng) {
   if (idx == 0) {
-    set_target_idle(&agents[0]);
+    set_target_idle(&agents[0], rng);
     return;
   }
 
@@ -120,15 +120,15 @@ void set_target_race(Drone* agent) {
   *agent->target = agent->buffer[agent->buffer_idx];
 }
 
-void set_target(DroneTask task, Drone* agents, int idx, int num_agents) {
+void set_target(DroneTask task, Drone* agents, int idx, int num_agents, unsigned int* rng) {
   Drone *agent = &agents[idx];
 
-  if (task == IDLE) set_target_idle(agent);
+  if (task == IDLE) set_target_idle(agent, rng);
   else if (task == HOVER) set_target_hover(agent);
   else if (task == ORBIT) set_target_orbit(agent, idx, num_agents);
-  else if (task == FOLLOW) set_target_follow(agents, idx);
+  else if (task == FOLLOW) set_target_follow(agents, idx, rng);
   else if (task == CUBE) set_target_cube(agent, idx);
-  else if (task == CONGO) set_target_congo(agents, idx);
+  else if (task == CONGO) set_target_congo(agents, idx, rng);
   else if (task == FLAG) set_target_flag(agent, idx);
   else if (task == RACE) set_target_race(agent);
 }

@@ -63,9 +63,14 @@ class BenchmarkFields(BaseParallelWrapper):
 def env_creator(name='simple_spread_v4'):
     return functools.partial(make, name)
 
-def make(name, buf=None, seed=0, **kwargs):
+def make(name, buf=None, seed=0, max_episode_steps=25, **kwargs):
     '''Make the mpe2 env name. Pass kwargs to its parallel_env.'''
-    env = importlib.import_module(f'mpe2.{name}').parallel_env(**kwargs)
+    env = importlib.import_module(f'mpe2.{name}').parallel_env(max_cycles=max_episode_steps, **kwargs)
+    if not kwargs.get('continuous_actions'):
+        env_step, action_space = env.step, env.action_space
+        env.step = lambda actions: env_step({
+            agent: atn if action_space(agent).contains(atn) else 0
+            for agent, atn in actions.items()})
     if kwargs.get('benchmark_data'):
         env = BenchmarkFields(env, BENCHMARK_FIELDS[name])
     return pufferlib.emulation.PettingZooPufferEnv(env=env, buf=buf)

@@ -70,11 +70,11 @@ typedef struct {
 static inline float flmax(float a, float b) { return a > b ? a : b; }
 static inline float flmin(float a, float b) { return a > b ? b : a; }
 static inline float flclip(float x,float lo,float hi) { return flmin(hi,flmax(lo,x)); }
-static inline float rndf(float lo,float hi) { return lo + (float)rand()/(float)RAND_MAX*(hi-lo); }
+static inline float rndf(Boids *env, float lo, float hi) { return lo + (float)rand_r(&env->rng)/(float)RAND_MAX*(hi-lo); }
 
 static void respawn_boid(Boids *env, unsigned int i) {
-    env->boids[i].x = rndf(LEFT_MARGIN, WIDTH  - RIGHT_MARGIN);
-    env->boids[i].y = rndf(BOTTOM_MARGIN, HEIGHT - TOP_MARGIN);
+    env->boids[i].x = rndf(env, LEFT_MARGIN, WIDTH  - RIGHT_MARGIN);
+    env->boids[i].y = rndf(env, BOTTOM_MARGIN, HEIGHT - TOP_MARGIN);
     env->boids[i].velocity.x = 0;
     env->boids[i].velocity.y = 0;
     env->boid_logs[i]       = (Log){0};
@@ -87,8 +87,8 @@ void init(Boids *env) {
     env->tick = 0;
 
     for (unsigned current_indx = 0; current_indx < env->num_boids; current_indx++) {
-        env->boids[current_indx].x = rndf(LEFT_MARGIN, WIDTH  - RIGHT_MARGIN);
-        env->boids[current_indx].y = rndf(BOTTOM_MARGIN, HEIGHT - TOP_MARGIN);
+        env->boids[current_indx].x = rndf(env, LEFT_MARGIN, WIDTH  - RIGHT_MARGIN);
+        env->boids[current_indx].y = rndf(env, BOTTOM_MARGIN, HEIGHT - TOP_MARGIN);
         env->boids[current_indx].velocity.x = 0;
         env->boids[current_indx].velocity.y = 0;
     }

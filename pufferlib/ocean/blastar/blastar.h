@@ -93,20 +93,44 @@ typedef struct Blastar {
     float* final_observations;
     unsigned int rng;
     Log log;
+    Log episode_log;
 } Blastar;
 
 void add_log(Blastar* env) {
+    env->log.episode_return += env->episode_log.episode_return;
     env->log.episode_length += env->tick;
-    env->log.lives = env->player.lives;
-    env->log.score = env->player.score;
-    env->log.perf = env->player.score / MAX_SCORE;
-    env->log.kill_streak = env->kill_streak;
+    env->log.lives += env->player.lives;
+    env->log.score += env->player.score;
+    env->log.perf += env->player.score / MAX_SCORE;
+    env->log.kill_streak += env->kill_streak;
+    env->log.vertical_closeness_rew += env->episode_log.vertical_closeness_rew;
+    env->log.fired_bullet_rew += env->episode_log.fired_bullet_rew;
+    env->log.hit_enemy_with_bullet_rew += env->episode_log.hit_enemy_with_bullet_rew;
+    env->log.avg_score_difference += env->episode_log.avg_score_difference;
     env->log.n += 1;
 }
 
 static inline void scale_speeds(Blastar* env) {
     env->player.player_speed *= SPEED_SCALE;
     env->enemy.enemy_speed *= SPEED_SCALE;
+}
+
+void compute_observations(Blastar* env) {
+    memset(env->observations, 0, env->num_obs * sizeof(float));
+    env->observations[0] = env->player.x / SCREEN_WIDTH;
+    env->observations[1] = env->player.y / SCREEN_HEIGHT;
+    env->observations[2] = env->enemy.x / SCREEN_WIDTH;
+    env->observations[3] = env->enemy.y / SCREEN_HEIGHT;
+    if (env->player.bullet.active) {
+        env->observations[4] = env->player.bullet.x / SCREEN_WIDTH;
+        env->observations[5] = env->player.bullet.y / SCREEN_HEIGHT;
+        env->observations[6] = 1.0f;
+    }
+    if (env->enemy.bullet.active) {
+        env->observations[7] = env->enemy.bullet.x / SCREEN_WIDTH;
+        env->observations[8] = env->enemy.bullet.y / SCREEN_HEIGHT;
+        env->observations[9] = 1.0f;
+    }
 }
 
 void c_reset(Blastar* env) {
@@ -117,8 +141,8 @@ void c_reset(Blastar* env) {
     env->player.player_speed = 2.0f;
     env->enemy.enemy_speed = 1.0f;
     scale_speeds(env);
-    env->player.x = (float)(rand() % (SCREEN_WIDTH - PLAYER_WIDTH));
-    env->player.y = (float)(rand() % (SCREEN_HEIGHT - PLAYER_HEIGHT));
+    env->player.x = (float)(rand_r(&env->rng) % (SCREEN_WIDTH - PLAYER_WIDTH));
+    env->player.y = (float)(rand_r(&env->rng) % (SCREEN_HEIGHT - PLAYER_HEIGHT));
     env->player.score = 0;
     env->player.lives = PLAYER_MAX_LIVES;
     env->player.bullet_fired = false;
@@ -140,7 +164,8 @@ void c_reset(Blastar* env) {
     env->enemy.bullet.y = env->enemy.y;
     env->reset_count++;
 
-    env->log = (Log){0};
+    env->episode_log = (Log){0};
+    compute_observations(env);
 }
 
 void c_close(Blastar* env) {
@@ -153,11 +178,11 @@ void init(Blastar* env, int num_obs) {
 }
 
 void allocate(Blastar* env, int num_obs) {
-    init(env, num_obs);
-    env->observations = (float*)calloc(env->num_obs, sizeof(float));
+    env->observations = (float*)calloc(num_obs, sizeof(float));
     env->actions = (int*)calloc(1, sizeof(int));
     env->rewards = (float*)calloc(1, sizeof(float));
     env->terminals = (unsigned char*)calloc(1, sizeof(unsigned char));
+    init(env, num_obs);
 }
 
 void free_allocated(Blastar* env) {
@@ -172,27 +197,6 @@ static inline void calculate_center(float x, float y, int width, int height, flo
     *center_y = y + height / 2.0f;
 }
 
-void compute_observations(Blastar* env) {
-    env->log.lives = env->player.lives;
-    env->log.score = env->player.score;
-
-    memset(env->observations, 0, env->num_obs * sizeof(float));
-    env->observations[0] = env->player.x / SCREEN_WIDTH;
-    env->observations[1] = env->player.y / SCREEN_HEIGHT;
-    env->observations[2] = env->enemy.x / SCREEN_WIDTH;
-    env->observations[3] = env->enemy.y / SCREEN_HEIGHT;
-    if (env->player.bullet.active) {
-        env->observations[4] = env->player.bullet.x / SCREEN_WIDTH;
-        env->observations[5] = env->player.bullet.y / SCREEN_HEIGHT;
-        env->observations[6] = 1.0f;
-    }
-    if (env->enemy.bullet.active) {
-        env->observations[7] = env->enemy.bullet.x / SCREEN_WIDTH;
-        env->observations[8] = env->enemy.bullet.y / SCREEN_HEIGHT;
-        env->observations[9] = 1.0f;
-    }
-}
-
 bool check_collision(float x1, float y1, float w1, float h1, float x2, float y2, float w2, float h2) {
     if (x1 < x2 + w2 && x1 + w1 > x2 && y1 < y2 + h2 && y1 + h1 > y2) {
         return true;
@@ -202,15 +206,7 @@ bool check_collision(float x1, float y1, float w1, float h1, float x2, float y2,
 
 void c_step(Blastar* env) {
     env->terminals[0] = 0;
-    if (env->game_over) {
-        if (env->terminals) env->terminals[0] = 1;
-        add_log(env);
-        c_reset(env);
-        return;
-    }
-
     env->tick++;
-    env->log.episode_length += 1;
     float rew = 0.0f;
     env->rewards[0] = rew;
     float fired_bullet_rew = 0.0f;
@@ -227,7 +223,6 @@ void c_step(Blastar* env) {
             env->player.bullet.active = false;
         }
         compute_observations(env);
-        add_log(env);
         return;
     }
 
@@ -236,16 +231,15 @@ void c_step(Blastar* env) {
         if (env->enemy_explosion_timer == 0) {
             env->enemy.crossed_screen = 0;
             float respawn_bias = 0.1f;
-            if ((float)rand() / (float)RAND_MAX > respawn_bias) {
+            if ((float)rand_r(&env->rng) / (float)RAND_MAX > respawn_bias) {
                 env->enemy.x = -ENEMY_WIDTH;
-                env->enemy.y = rand() % (SCREEN_HEIGHT - ENEMY_HEIGHT);
+                env->enemy.y = rand_r(&env->rng) % (SCREEN_HEIGHT - ENEMY_HEIGHT);
                 env->enemy_respawns += 1;
             }
             env->enemy.active = true;
             env->enemy.attacking = false;
         }
         compute_observations(env);
-        add_log(env);
         return;
     }
 
@@ -295,7 +289,7 @@ void c_step(Blastar* env) {
     if (fabs(player_center_x - enemy_center_x) < SPEED_SCALE &&
         !env->enemy.attacking && env->enemy.active &&
         env->enemy.y < env->player.y - (ENEMY_HEIGHT / 2)) {
-        if (rand() % 2 == 0) {
+        if (rand_r(&env->rng) % 2 == 0) {
             env->enemy.attacking = true;
             if (!env->enemy.bullet.active) {
                 env->enemy.bullet.active = true;
@@ -326,7 +320,7 @@ void c_step(Blastar* env) {
         env->enemy.active = false;
         env->enemy_explosion_timer = 30;
         env->enemy.x = -ENEMY_WIDTH;
-        env->enemy.y = rand() % (SCREEN_HEIGHT - ENEMY_HEIGHT);
+        env->enemy.y = rand_r(&env->rng) % (SCREEN_HEIGHT - ENEMY_HEIGHT);
         env->player_explosion_timer = 30;
         env->player.player_stuck = false;
 
@@ -336,10 +330,13 @@ void c_step(Blastar* env) {
             if (env->terminals) env->terminals[0] = 1;
             add_log(env);
             compute_observations(env);
+            if (env->final_observations) {
+                memcpy(env->final_observations, env->observations, env->num_obs * sizeof(float));
+            }
             c_reset(env);
+            return;
         }
         compute_observations(env);
-        add_log(env);
         return;
     }
 
@@ -352,7 +349,6 @@ void c_step(Blastar* env) {
         env->kill_streak += 1;
         fired_bullet_rew += 1.5f;
         env->player.score += 1;
-        env->log.score += 1.0f;
         env->enemy_explosion_timer = 30;
         float enemy_x_normalized = 1.0f - (env->enemy.x / SCREEN_WIDTH);
         hit_enemy_with_bullet_rew += (crossed_screen == 0) ? (4.5f * enemy_x_normalized)
@@ -368,7 +364,7 @@ void c_step(Blastar* env) {
         env->player.player_stuck = false;
         env->enemy.attacking = false;
         env->enemy.x = -ENEMY_WIDTH;
-        env->enemy.y = rand() % (SCREEN_HEIGHT - ENEMY_HEIGHT);
+        env->enemy.y = rand_r(&env->rng) % (SCREEN_HEIGHT - ENEMY_HEIGHT);
 
         if (env->player.lives <= 0) {
             env->player.lives = 0;
@@ -376,9 +372,6 @@ void c_step(Blastar* env) {
             if (env->terminals) {
                 env->terminals[0] = 1;
             }
-            compute_observations(env);
-            add_log(env);
-            c_reset(env);
         }
     }
 
@@ -397,11 +390,10 @@ void c_step(Blastar* env) {
         avg_score_difference = (float)env->player.score / (env->tick + 1);
     }
 
-    env->log.avg_score_difference = avg_score_difference;
-    env->log.fired_bullet_rew = fired_bullet_rew;
-    env->log.kill_streak = env->kill_streak;
-    env->log.hit_enemy_with_bullet_rew = hit_enemy_with_bullet_rew;
-    env->log.vertical_closeness_rew = vertical_closeness_rew;
+    env->episode_log.avg_score_difference += avg_score_difference;
+    env->episode_log.fired_bullet_rew += fired_bullet_rew;
+    env->episode_log.hit_enemy_with_bullet_rew += hit_enemy_with_bullet_rew;
+    env->episode_log.vertical_closeness_rew += vertical_closeness_rew;
     env->enemy.crossed_screen = crossed_screen;
 
     rew += fired_bullet_rew + vertical_closeness_rew + hit_enemy_with_bullet_rew + avg_score_difference;
@@ -412,22 +404,25 @@ void c_step(Blastar* env) {
     }
 
     if (env->player.x > SCREEN_WIDTH / 2.0f) {
-        env->log.episode_return = 0;
         rew = 0.0f;
     }
 
     env->rewards[0] = rew;
-    env->log.episode_return += rew;
+    env->episode_log.episode_return += rew;
 
     if (env->player.score > MAX_SCORE) {
         env->game_over = true;
         env->terminals[0] = 1;
-        compute_observations(env);
-        add_log(env);
-        c_reset(env);
     }
 
     compute_observations(env);
+    if (env->game_over) {
+        add_log(env);
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, env->num_obs * sizeof(float));
+        }
+        c_reset(env);
+    }
 }
 
 const Color PUFF_RED = (Color){187, 0, 0, 255};

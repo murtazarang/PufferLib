@@ -11,7 +11,6 @@ int main() {
     bool discretize = true;
 
     int render_cell_size = 32;
-    int seed = 0;
 
     Grid* env = allocate_grid(max_size, num_agents, horizon,
         vision, speed, discretize);
@@ -26,7 +25,8 @@ int main() {
  
     State* levels = calloc(1, sizeof(State));
 
-    create_maze_level(env, 31, 31, 0.85, seed);
+    env->rng = 1;
+    create_maze_level(env, 31, 31, 0.85, &env->rng);
     init_state(levels, max_size, num_agents);
     get_state(env, levels);
     env->num_maps = 1;

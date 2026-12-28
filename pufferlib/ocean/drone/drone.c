@@ -123,6 +123,8 @@ int main() {
     DroneEnv *env = calloc(1, sizeof(DroneEnv));
     env->num_agents = 64;
     env->max_rings = 10;
+    env->max_episode_steps = 1023;
+    env->rng = 42;
     env->task = ORBIT;
     init(env);
 
@@ -132,6 +134,7 @@ int main() {
     env->actions = (float *)calloc(env->num_agents * act_size, sizeof(float));
     env->rewards = (float *)calloc(env->num_agents, sizeof(float));
     env->terminals = (unsigned char *)calloc(env->num_agents, sizeof(float));
+    env->truncations = (unsigned char *)calloc(env->num_agents, sizeof(float));
 
     //Weights *weights = load_weights("resources/drone/drone_weights.bin", 136073);
     //int logit_sizes[1] = {4};
@@ -143,6 +146,7 @@ int main() {
         free(env->actions);
         free(env->rewards);
         free(env->terminals);
+        free(env->truncations);
         free(env);
         return 0;
     }
@@ -173,6 +177,7 @@ int main() {
     free(env->actions);
     free(env->rewards);
     free(env->terminals);
+    free(env->truncations);
     free(env);
 #endif
 

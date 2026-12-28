@@ -160,12 +160,12 @@ void update_goals(OnlyFish* env) {
             goal->active = false;
 
             // Right now, you just get a reward of 1 for eating a star
+            env->log.episode_return += 1.0f - env->rewards[a];
             env->rewards[a] = 1.0f;
             env->log.perf += 1.0f;
             env->log.score += 1.0f;
             env->log.episode_length += agent->ticks_since_reward;
             agent->ticks_since_reward = 0;
-            env->log.episode_return += 1.0f;
             env->log.n++;
         }
     }
@@ -252,13 +252,18 @@ void compute_observations(OnlyFish* env) {
 
 void c_reset(OnlyFish* env) {
     for (int i=0; i<env->num_agents; i++) {
-        env->agents[i].x = rand() % env->width;
-        env->agents[i].y = rand() % env->height;
+        env->agents[i].x = rand_r(&env->rng) % env->width;
+        env->agents[i].y = rand_r(&env->rng) % env->height;
+        env->agents[i].heading = 0;
+        env->agents[i].speed = 0;
         env->agents[i].ticks_since_reward = 0;
     }
     for (int i=0; i<env->num_goals; i++) {
         env->goals[i].active = false;
     }
+    env->mouse_x = 0;
+    env->mouse_y = 0;
+    env->mouse_heading = 0;
     compute_observations(env);
 }
 
@@ -282,20 +287,20 @@ void c_step(OnlyFish* env) {
 
         if (env->client == NULL) {
             if (agent->ticks_since_reward % 512 == 0) {
-                env->agents[i].x = rand() % env->width;
-                env->agents[i].y = rand() % env->height;
+                env->agents[i].x = rand_r(&env->rng) % env->width;
+                env->agents[i].y = rand_r(&env->rng) % env->height;
             }
-            if (rand() % 10 == 0) {
-                int x = rand() % env->width;
-                int y = rand() % env->height;
+            if (rand_r(&env->rng) % 10 == 0) {
+                int x = rand_r(&env->rng) % env->width;
+                int y = rand_r(&env->rng) % env->height;
                 spawn_goal(env, x, y);
             }
             env->mouse_x += MOUSE_SPEED*cosf(env->mouse_heading);
             env->mouse_y += MOUSE_SPEED*sinf(env->mouse_heading);
             env->mouse_x = clip(env->mouse_x, 0, env->width);
             env->mouse_y = clip(env->mouse_y, 0, env->height);
-            if (rand() % 180 == 0) {
-                env->mouse_heading = (rand() % 360)*PI/180.0f;
+            if (rand_r(&env->rng) % 180 == 0) {
+                env->mouse_heading = (rand_r(&env->rng) % 360)*PI/180.0f;
             }
         }
     }

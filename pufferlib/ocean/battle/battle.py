@@ -10,7 +10,8 @@ class Battle(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, width=1920, height=1080, size_x=1.0,
             size_y=1.0, size_z=1.0, num_agents=1024, num_factories=32,
             num_armies=4, render_mode=None, log_interval=128, buf=None, seed=0):
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        high = max(10, 2*size_x, 2*size_y, 2*size_z)
+        self.single_observation_space = gymnasium.spaces.Box(low=-max(high, 4*num_agents), high=high,
             shape=(num_armies*3 + 4*16 + 22 + 8,), dtype=np.float32)
         self.single_action_space = gymnasium.spaces.Box(
                 low=-1, high=1, shape=(3,), dtype=np.float32)

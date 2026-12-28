@@ -27,8 +27,7 @@ void demo() {
         .corner_thresh = 0.5,
         .mode7 = 1, // If mode7 = 1 then 640X480 recommended
         .render_many = 0,
-        .rng = 3, // rng = 3 for puffer track
-        .i = 1, // i = 1 for puffer track
+        .rng = 3,
         .method = 1, // method = 1 for puffer track
     };
 

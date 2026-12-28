@@ -1,20 +1,17 @@
 from pdb import set_trace as T
 import time
-from tqdm import tqdm
 import importlib
 import random
 import sys
 
 import pufferlib
-import pufferlib.utils
-import pufferlib.exceptions
 import pufferlib.emulation
 import pufferlib.environments
 
 import numpy as np
 
 import pufferlib
-from pufferlib.environments import ocean
+from pufferlib import ocean
 from pufferlib.vector import Multiprocessing, Serial, Ray, make, autotune
 
 import time
@@ -151,7 +148,7 @@ def profile_gymnasium_vec(env_creator, num_envs, timeout=DEFAULT_TIMEOUT):
     return sps
 
 def profile_sb3_vec(env_creator, num_envs, timeout=DEFAULT_TIMEOUT):
-    with pufferlib.utils.Suppress():
+    with pufferlib.Suppress():
         from stable_baselines3.common.vec_env import SubprocVecEnv
         vecenv = SubprocVecEnv([env_creator] * num_envs)
         actions = [[vecenv.action_space.sample() for _ in range(num_envs)]
@@ -191,19 +188,13 @@ def profile_all(name, env_creator, num_envs, num_workers=24,
     print()
 
 if __name__ == '__main__':
-    from pufferlib.environments import nocturne
-    env_creator = nocturne.env_creator()
-    profile_emulation(env_creator)
-    #profile_puffer(env_creator, num_envs=8, backend=Multiprocessing)
-    exit(0)
-
     from pufferlib.environments import vizdoom
     env_creator = vizdoom.env_creator()
     #profile_emulation(env_creator)
     profile_puffer(env_creator, num_envs=24,
         batch_size=8, backend=Multiprocessing, zero_copy=False)
 
-    from pufferlib.environments import ocean
+    from pufferlib import ocean
     env_creator = ocean.env_creator('grid')
     #profile_emulation(env_creator)
 
@@ -243,7 +234,7 @@ if __name__ == '__main__':
     profile_all('Classic Control', classic_control.env_creator(),
         num_envs=1152, env_batch_size=48)
 
-    from pufferlib.environments import ocean
+    from pufferlib import ocean
     profile_all('Ocean Squared', ocean.env_creator('squared'),
         num_envs=1152, env_batch_size=48)
 
@@ -286,7 +277,7 @@ if __name__ == '__main__':
     profile_all('Classic Control', classic_control.env_creator(),
         num_envs=36, num_workers=6, env_batch_size=12, zero_copy=False)
 
-    from pufferlib.environments import ocean
+    from pufferlib import ocean
     profile_all('Ocean Squared', ocean.env_creator('squared'),
         num_envs=36, num_workers=6, env_batch_size=12, zero_copy=False)
 

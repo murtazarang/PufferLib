@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <math.h>
+#include <string.h>
 #include "raylib.h"
 
 typedef struct Log Log;
@@ -112,13 +113,13 @@ void reset_round(Pong* env) {
     env->ball_x = env->width / 5;
     env->ball_y = env->height / 2 - env->ball_height / 2;
     env->ball_vx = env->ball_initial_speed_x;
-    env->ball_vy = (rand() % 2 - 1) * env->ball_initial_speed_y;
-    env->tick = 0;
+    env->ball_vy = (rand_r(&env->rng) % 2 - 1) * env->ball_initial_speed_y;
     env->n_bounces = 0;
 }
 
 void c_reset(Pong* env) {
     reset_round(env);
+    env->tick = 0;
     env->score_l = 0;
     env->score_r = 0;
     compute_observations(env);
@@ -180,11 +181,16 @@ void c_step(Pong* env) {
                 env->rewards[0] = 1; // agent wins
                 if (env->score_r == env->max_score) {
                     env->terminals[0] = 1;
+                    compute_observations(env);
+                    if (env->final_observations) {
+                        memcpy(env->final_observations, env->observations, 8*sizeof(float));
+                    }
                     add_log(env);
                     c_reset(env);
                     return;
                 } else {
                     reset_round(env);
+                    compute_observations(env);
                     return;
                 }
             }
@@ -211,11 +217,16 @@ void c_step(Pong* env) {
                 env->rewards[0] = -1.0;
                 if (env->score_l == env->max_score) {
                     env->terminals[0] = 1;
+                    compute_observations(env);
+                    if (env->final_observations) {
+                        memcpy(env->final_observations, env->observations, 8*sizeof(float));
+                    }
                     add_log(env);
                     c_reset(env);
                     return;
                 } else {
                     reset_round(env);
+                    compute_observations(env);
                     return;
                 }
             }

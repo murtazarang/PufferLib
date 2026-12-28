@@ -21,7 +21,8 @@ class Pong(pufferlib.PufferEnv):
             max_score=21, frameskip=1, continuous=False, log_interval=128,
             buf=None, seed=0):
         self.single_observation_space = gymnasium.spaces.Box(
-            low=0, high=1, shape=(8,), dtype=np.float32,
+            low=-max(ball_initial_speed_x/width, ball_max_speed_y/height),
+            high=1, shape=(8,), dtype=np.float32,
         )
         if continuous:
             self.single_action_space = gymnasium.spaces.Box(

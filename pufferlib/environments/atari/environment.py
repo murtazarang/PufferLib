@@ -14,7 +14,7 @@ def env_creator(name='breakout'):
 def make(name, obs_type='grayscale', frameskip=4,
         full_action_space=False, framestack=1,
         repeat_action_probability=0.0, render_mode='rgb_array',
-        buf=None, seed=0):
+        max_episode_steps=None, buf=None, seed=0):
     '''Atari creation function'''
     pufferlib.environments.try_import('ale_py', 'AtariEnv')
 
@@ -33,6 +33,8 @@ def make(name, obs_type='grayscale', frameskip=4,
     env = AtariEnv(name, obs_type=obs_type, frameskip=frameskip,
         repeat_action_probability=repeat_action_probability,
         full_action_space=full_action_space,
+        max_num_frames_per_episode=None if max_episode_steps is None
+            else max_episode_steps*frameskip,
         render_mode=ale_render_mode)
 
     action_set = env._action_set

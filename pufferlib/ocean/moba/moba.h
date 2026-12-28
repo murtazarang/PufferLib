@@ -224,20 +224,6 @@ typedef struct {
     float tower;
 } Reward;
 
-typedef struct {
-    float* rng;
-    int rng_n;
-    int rng_idx;
-} CachedRNG;
-
-float fast_rng(CachedRNG* rng) {
-    float val = rng->rng[rng->rng_idx];
-    rng->rng_idx += 1;
-    if (rng->rng_idx >= rng->rng_n - 1)
-        rng->rng_idx = 0;
-    return val;
-}
-
 int bfs(Map *map, unsigned char *flat_paths, int* flat_buffer, int dest_r, int dest_c) {
     int N = map->width;
     unsigned char (*paths)[N] = (unsigned char(*)[N])flat_paths;
@@ -378,8 +364,6 @@ struct MOBA {
     // MAX_ENTITIES x MAX_SCANNED_TARGETS
     Entity* scanned_targets[256][121];
     skill skills[10][3];
-
-    CachedRNG *cached_rng;
 };
 
 void add_log(MOBA* env, int radiant_victory, int dire_victory) {
@@ -387,9 +371,13 @@ void add_log(MOBA* env, int radiant_victory, int dire_victory) {
     log->n += 1;
     log->score += radiant_victory;
     log->perf += radiant_victory;
-    log->episode_length = env->tick;
-    log->radiant_victory = radiant_victory;
-    log->dire_victory = dire_victory;
+    log->episode_length += env->tick;
+    log->radiant_victory += radiant_victory;
+    log->dire_victory += dire_victory;
+    int agents = (env->script_opponents) ? NUM_PLAYERS/2 : NUM_PLAYERS;
+    for (int i = 0; i < agents; i++) {
+        log->episode_return += env->player_logs[i].episode_return / agents;
+    }
     for (int i = 0; i < 5; i++) {
         log->radiant_level += env->entities[i].level / 5.0f;
     }
@@ -406,25 +394,25 @@ void add_log(MOBA* env, int radiant_victory, int dire_victory) {
     }
 
     PlayerLog* radiant_support = &env->player_logs[0];
-    log->radiant_support_episode_return = radiant_support->episode_return;
-    log->radiant_support_reward_death = radiant_support->reward_death;
-    log->radiant_support_reward_xp = radiant_support->reward_xp;
-    log->radiant_support_reward_distance = radiant_support->reward_distance;
-    log->radiant_support_reward_tower = radiant_support->reward_tower;
-    log->radiant_support_level = radiant_support->level;
-    log->radiant_support_kills = radiant_support->kills;
-    log->radiant_support_deaths = radiant_support->deaths;
-    log->radiant_support_damage_dealt = radiant_support->damage_dealt;
-    log->radiant_support_damage_received = radiant_support->damage_received;
-    log->radiant_support_healing_dealt = radiant_support->healing_dealt;
-    log->radiant_support_healing_received = radiant_support->healing_received;
-    log->radiant_support_creeps_killed = radiant_support->creeps_killed;
-    log->radiant_support_neutrals_killed = radiant_support->neutrals_killed;
-    log->radiant_support_towers_killed = radiant_support->towers_killed;
-    log->radiant_support_usage_auto = radiant_support->usage_auto;
-    log->radiant_support_usage_q = radiant_support->usage_q;
-    log->radiant_support_usage_w = radiant_support->usage_w;
-    log->radiant_support_usage_e = radiant_support->usage_e;
+    log->radiant_support_episode_return += radiant_support->episode_return;
+    log->radiant_support_reward_death += radiant_support->reward_death;
+    log->radiant_support_reward_xp += radiant_support->reward_xp;
+    log->radiant_support_reward_distance += radiant_support->reward_distance;
+    log->radiant_support_reward_tower += radiant_support->reward_tower;
+    log->radiant_support_level += radiant_support->level;
+    log->radiant_support_kills += radiant_support->kills;
+    log->radiant_support_deaths += radiant_support->deaths;
+    log->radiant_support_damage_dealt += radiant_support->damage_dealt;
+    log->radiant_support_damage_received += radiant_support->damage_received;
+    log->radiant_support_healing_dealt += radiant_support->healing_dealt;
+    log->radiant_support_healing_received += radiant_support->healing_received;
+    log->radiant_support_creeps_killed += radiant_support->creeps_killed;
+    log->radiant_support_neutrals_killed += radiant_support->neutrals_killed;
+    log->radiant_support_towers_killed += radiant_support->towers_killed;
+    log->radiant_support_usage_auto += radiant_support->usage_auto;
+    log->radiant_support_usage_q += radiant_support->usage_q;
+    log->radiant_support_usage_w += radiant_support->usage_w;
+    log->radiant_support_usage_e += radiant_support->usage_e;
 }
  
 void c_close(MOBA* env) {
@@ -432,8 +420,6 @@ void c_close(MOBA* env) {
     free(env->map->grid);
     free(env->map);
     free(env->orig_grid);
-    free(env->cached_rng->rng);
-    free(env->cached_rng);
 }
 
 void free_allocated_moba(MOBA* env) {
@@ -611,8 +597,8 @@ int move_towards(MOBA* env, Entity* entity, int y_dst, int x_dst, float speed) {
     if (move_to(env->map, entity, y_dst, x_dst) == 0)
         return 0;
 
-    float jitter_x = fast_rng(env->cached_rng);
-    float jitter_y = fast_rng(env->cached_rng);
+    float jitter_x = -1+2*((float)rand_r(&env->rng))/(float)RAND_MAX;
+    float jitter_y = -1+2*((float)rand_r(&env->rng))/(float)RAND_MAX;
     return move_to(env->map, entity, entity->y + jitter_y, entity->x + jitter_x);
 }
 
@@ -632,7 +618,8 @@ void kill_entity(Map* map, Entity* entity) {
     entity->y = 0;
 }
 
-void spawn_player(Map* map, Entity* entity) {
+void spawn_player(MOBA* env, Entity* entity) {
+    Map* map = env->map;
     int pid = entity->pid;
     kill_entity(map, entity);
     entity->pid = pid;
@@ -658,8 +645,8 @@ void spawn_player(Map* map, Entity* entity) {
     bool valid_pos = false;
     int y, x;
     while (!valid_pos) {
-        y = entity->spawn_y + rand()%15 - 7;
-        x = entity->spawn_x + rand()%15 - 7;
+        y = entity->spawn_y + rand_r(&env->rng)%15 - 7;
+        x = entity->spawn_x + rand_r(&env->rng)%15 - 7;
         valid_pos = map->grid[map_offset(map, y, x)] == EMPTY;
     }
     entity->last_x = x;
@@ -714,10 +701,9 @@ int attack(MOBA* env, Entity* player, Entity* target, float damage) {
     int target_type = target->entity_type;
     if (target_type == ENTITY_PLAYER) {
         env->reward_components[target->pid].death = env->reward_death;
-        target_log->reward_death = env->reward_death;
         player_log->kills += 1;
         target_log->deaths += 1;
-        spawn_player(env->map, target);
+        spawn_player(env, target);
     } else if (target_type == ENTITY_CREEP) {
         player_log->creeps_killed += 1;
         kill_entity(env->map, target);
@@ -851,8 +837,8 @@ int spawn_creep(MOBA* env, int idx, int lane) {
     Map* map = env->map;
     int y, x;
     for (int i = 0; i < 10; i++) {
-        y = spawn_y + rand() % 7 - 3;
-        x = spawn_x + rand() % 7 - 3;
+        y = spawn_y + rand_r(&env->rng) % 7 - 3;
+        x = spawn_x + rand_r(&env->rng) % 7 - 3;
         int adr = map_offset(map, y, x);
         if (map->grid[adr] == EMPTY) {
             break;
@@ -881,8 +867,8 @@ int spawn_neutral(MOBA* env, int idx) {
     int spawn_y = (int)neutral->spawn_y;
     int spawn_x = (int)neutral->spawn_x;
     for (int i = 0; i < 100; i++) {
-        y = spawn_y + rand() % 7 - 3;
-        x = spawn_x + rand() % 7 - 3;
+        y = spawn_y + rand_r(&env->rng) % 7 - 3;
+        x = spawn_x + rand_r(&env->rng) % 7 - 3;
         int adr = map_offset(map, y, x);
         if (map->grid[adr] == EMPTY) {
             break;
@@ -1110,7 +1096,7 @@ void randomize_tower_hp(MOBA* env) {
     for (int i = 0; i < NUM_TOWERS; i++) {
         int pid = TOWER_OFFSET + i;
         Entity* tower = &env->entities[pid];
-        tower->health = rand() % (int)tower->max_health + 1;
+        tower->health = rand_r(&env->rng) % (int)tower->max_health + 1;
     }
 }
 
@@ -1455,7 +1441,7 @@ void step_players(MOBA* env) {
         Reward* reward = &env->reward_components[pid];
         // TODO: Is this needed?
         //if (rand() % 1024 == 0)
-        //    spawn_player(env->map, player);
+        //    spawn_player(env, player);
 
         if (player->mana < player->max_mana)
             player->mana += 2;
@@ -1544,10 +1530,10 @@ void step_players(MOBA* env) {
             reward->tower
         );
 
-        env->player_logs[pid].reward_death = reward->death;
-        env->player_logs[pid].reward_xp = reward->xp;
-        env->player_logs[pid].reward_distance = reward->distance;
-        env->player_logs[pid].reward_tower = reward->tower;
+        env->player_logs[pid].reward_death += reward->death;
+        env->player_logs[pid].reward_xp += reward->xp;
+        env->player_logs[pid].reward_distance += reward->distance;
+        env->player_logs[pid].reward_tower += reward->tower;
         env->player_logs[pid].episode_return += sum_reward;
 
         if (!env->script_opponents || pid < 5) {
@@ -1614,13 +1600,6 @@ void init_moba(MOBA* env, unsigned char* game_map_npy) {
         env->scanned_targets[i][0] = NULL;
         env->scanned_targets[i][1] = NULL;
     }
-
-    env->cached_rng = (CachedRNG*)calloc(1, sizeof(CachedRNG));
-    env->cached_rng->rng_n = 10000;
-    env->cached_rng->rng_idx = 0;
-    env->cached_rng->rng = calloc(env->cached_rng->rng_n, sizeof(float));
-    for (int i = 0; i < env->cached_rng->rng_n; i++)
-        env->cached_rng->rng[i] = -1+2*((float)rand())/(float)RAND_MAX;
 
     // Initialize Players
     Entity *player;
@@ -1813,11 +1792,17 @@ void c_reset(MOBA* env) {
     //randomize_tower_hp(env);
     
     env->tick = 0;
+    env->creep_idx = 0;
+    memset(env->reward_components, 0, NUM_PLAYERS*sizeof(Reward));
 
     // Reset scanned targets
     for (int i = 0; i < NUM_ENTITIES; i++) {
         Entity* entity = &env->entities[i];
         entity->target_pid = -1;
+        entity->stun_timer = 0;
+        entity->move_timer = 0;
+        entity->basic_attack_timer = 0;
+        entity->is_hit = 0;
         env->scanned_targets[i][0] = NULL;
         kill_entity(env->map, entity);
     }
@@ -1866,7 +1851,7 @@ void c_reset(MOBA* env) {
         player->level = 1;
         //player->x = 0;
         //player->y = 0;
-        spawn_player(env->map, player);
+        spawn_player(env, player);
     }
 
     rad = &env->entities[205];
@@ -1879,7 +1864,9 @@ void c_reset(MOBA* env) {
 }
 
 void c_step(MOBA* env) {
-    memset(env->terminals, 0, env->script_opponents ? NUM_PLAYERS/2 : NUM_PLAYERS);
+    int agents = (env->script_opponents) ? NUM_PLAYERS/2 : NUM_PLAYERS;
+    memset(env->terminals, 0, agents);
+    memset(env->rewards, 0, agents*sizeof(float));
     for (int pid = 0; pid < NUM_ENTITIES; pid++) {
         Entity* entity = &env->entities[pid];
         entity->target_pid = -1;
@@ -1954,13 +1941,16 @@ void c_step(MOBA* env) {
         exit(0);
     }
 
+    compute_observations(env);
     if (do_reset) {
-        memset(env->terminals, 1, env->script_opponents ? NUM_PLAYERS/2 : NUM_PLAYERS);
+        memset(env->terminals, 1, agents);
         env->should_reset = false;
         add_log(env, radiant_victory, dire_victory);
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, agents*(11*11*4 + 26)*sizeof(unsigned char));
+        }
         c_reset(env);
     }
-    compute_observations(env);
 }
 
 // Raylib client

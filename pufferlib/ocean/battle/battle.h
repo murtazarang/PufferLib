@@ -65,12 +65,8 @@ float clip_angle(float theta) {
     return theta;
 }
 
-float randf(float min, float max) {
-    return min + (max - min)*(float)rand()/(float)RAND_MAX;
-}
-
-float randi(int min, int max) {
-    return min + (max - min)*(float)rand()/(float)RAND_MAX;
+float randf(float min, float max, unsigned int* rng) {
+    return min + (max - min)*(float)rand_r(rng)/(float)RAND_MAX;
 }
 
 typedef struct {
@@ -263,6 +259,9 @@ void respawn(Battle* env, int idx) {
     agent->vx = 0;
     agent->vy = 0;
     agent->vz = 0;
+    agent->speed = 0;
+    agent->episode_length = 0;
+    agent->episode_return = 0;
 
     if (agent->unit == DRONE) {
         int team_mothership_idx = 64*(idx / 64); // Hardcoded per army
@@ -483,9 +482,9 @@ void scripted_move(Battle* env, Entity* agent, bool is_air) {
     float dz = target->z - agent->z;
 
     // Add some noise
-    dx += randf(-0.1f, 0.1f);
-    dy += randf(-0.1f, 0.1f);
-    dz += randf(-0.1f, 0.1f);
+    dx += randf(-0.1f, 0.1f, &env->rng);
+    dy += randf(-0.1f, 0.1f, &env->rng);
+    dz += randf(-0.1f, 0.1f, &env->rng);
 
     float dd = dx*dx + dz*dz;
     if (is_air) {
@@ -718,8 +717,8 @@ void compute_observations(Battle* env) {
         env->observations[obs_idx++] = agent->max_speed;
         env->observations[obs_idx++] = agent->attack_damage;
         env->observations[obs_idx++] = agent->attack_range;
-        env->observations[obs_idx++] = env->rewards[a];
-        env->observations[obs_idx++] = env->terminals[a];
+        env->observations[obs_idx++] = agent->episode_length > 0 ? env->rewards[a] : 0;
+        env->observations[obs_idx++] = agent->episode_length > 0 ? env->terminals[a] : 0;
 
         // Hardcoded 8 unit types
         memset(&env->observations[obs_idx], 0, 8*sizeof(float));
@@ -735,8 +734,8 @@ void c_reset(Battle* env) {
         bool spawn = false;
         Entity* base = &env->bases[i];
         while (!spawn) {
-            base->x = randf(0.5 - env->size_x, env->size_x - 0.5);
-            base->z = randf(0.5 - env->size_z, env->size_z - 0.5);
+            base->x = randf(0.5 - env->size_x, env->size_x - 0.5, &env->rng);
+            base->z = randf(0.5 - env->size_z, env->size_z - 0.5, &env->rng);
             base->y = ground_height(env, base->x, base->z);
             base->army = i;
             spawn = true;
@@ -776,13 +775,21 @@ void c_reset(Battle* env) {
 
             agent->army = army;
             agent->orientation = QuaternionIdentity();
-            agent->episode_length = 0;
             agent->target = -1;
             update_abilities(agent);
             respawn(env, idx);
         }
     }
     compute_observations(env);
+}
+
+void add_log(Battle* env, Entity* agent, float collision, float oob) {
+    env->log.score += agent->episode_return;
+    env->log.episode_length += agent->episode_length;
+    env->log.episode_return += agent->episode_return;
+    env->log.collision_rate += collision;
+    env->log.oob_rate += oob;
+    env->log.n++;
 }
 
 void c_step(Battle* env) {
@@ -794,52 +801,6 @@ void c_step(Battle* env) {
         Entity* agent = &env->agents[i];
         agent->episode_length += 1;
         agent->target = -1;
-
-        bool done = false;
-        float collision = 0.0f;
-        float oob = 0.0f;
-        float reward = 0.0f;
-        if (agent->health <= 0) {
-            done = true;
-            reward = 0.0f;
-        }
-        if (agent->unit == DRONE || agent->unit == FIGHTER || agent->unit == BOMBER || agent->unit == MOTHERSHIP) {
-            // Crash into terrain
-            float terrain_height = ground_height(env, agent->x, agent->z);
-            if (agent->y < terrain_height) {
-                collision = 1.0f;
-                done = true;
-                reward = -1.0f;
-            }
-        }
-        if (
-            agent->x < -0.95f*env->size_x || agent->x > 0.95f*env->size_x ||
-            agent->z < -0.95f*env->size_z || agent->z > 0.95f*env->size_z ||
-            agent->y > 0.95f*env->size_y
-        ) {
-            done = true;
-            reward = -1.0f;
-            oob = 1.0f;
-        }
-
-        if (done) {
-            update_abilities(agent);
-            respawn(env, i);
-            agent->episode_return += reward;
-            if (i < env->num_agents/2) {
-                env->rewards[i] = reward;
-                env->terminals[i] = 1;
-                env->log.score = env->log.episode_return;
-                env->log.episode_length += agent->episode_length;
-                env->log.episode_return += agent->episode_return;
-                env->log.collision_rate += collision;
-                env->log.oob_rate += oob;
-                env->log.n++;
-
-            }
-            agent->episode_length = 0;
-            agent->episode_return = 0;
-        }
 
         //move_basic(env, agent, env->actions + 3*i);
         if (agent->unit == INFANTRY || agent->unit == TANK || agent->unit == ARTILLERY) {
@@ -890,9 +851,72 @@ void c_step(Battle* env) {
         }
     }
 
-    if (rand() % 9000 == 0) {
-        for (int i = 0; i < env->num_agents/2; i++) env->truncations[i] = !env->terminals[i];
+    bool dead[env->num_agents];
+    bool ended = false;
+    for (int i=0; i<env->num_agents; i++) {
+        Entity* agent = &env->agents[i];
+        float collision = 0.0f;
+        float oob = 0.0f;
+        float reward = 0.0f;
+        dead[i] = agent->health <= 0;
+        if (agent->unit == DRONE || agent->unit == FIGHTER || agent->unit == BOMBER || agent->unit == MOTHERSHIP) {
+            // Crash into terrain
+            float terrain_height = ground_height(env, agent->x, agent->z);
+            if (agent->y < terrain_height) {
+                collision = 1.0f;
+                dead[i] = true;
+                reward = -1.0f;
+            }
+        }
+        if (
+            agent->x < -0.95f*env->size_x || agent->x > 0.95f*env->size_x ||
+            agent->z < -0.95f*env->size_z || agent->z > 0.95f*env->size_z ||
+            agent->y > 0.95f*env->size_y
+        ) {
+            dead[i] = true;
+            reward = -1.0f;
+            oob = 1.0f;
+        }
+
+        if (dead[i] && i < env->num_agents/2) {
+            env->rewards[i] += reward;
+            env->terminals[i] = 1;
+            agent->episode_return += reward;
+            add_log(env, agent, collision, oob);
+            ended = true;
+        }
+    }
+
+    bool reset = rand_r(&env->rng) % 9000 == 0;
+    if (reset) {
+        for (int i=0; i<env->num_agents/2; i++) {
+            if (!env->terminals[i]) {
+                env->truncations[i] = 1;
+                add_log(env, &env->agents[i], 0.0f, 0.0f);
+            }
+        }
+    }
+
+    if ((ended || reset) && env->final_observations != NULL) {
+        int obs_size = 3*env->num_armies + 4*AGENT_OBS + 22 + 8;
+        compute_observations(env);
+        for (int i=0; i<env->num_agents/2; i++) {
+            if (env->terminals[i] || env->truncations[i]) {
+                memcpy(env->final_observations + i*obs_size, env->observations + i*obs_size, obs_size*sizeof(float));
+            }
+        }
+    }
+
+    if (reset) {
         c_reset(env);
+        return;
+    }
+
+    for (int i=0; i<env->num_agents; i++) {
+        if (dead[i]) {
+            update_abilities(&env->agents[i]);
+            respawn(env, i);
+        }
     }
 
     compute_observations(env);

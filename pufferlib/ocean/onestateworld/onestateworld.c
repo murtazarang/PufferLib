@@ -4,7 +4,9 @@ int main() {
     World env = {
         .mean_left = 0.1f,
         .mean_right = 0.5f,
-        .var_right = 10.0f
+        .var_right = 10.0f,
+        .max_episode_steps = 1000,
+        .rng = 1
     };
     allocate_World(&env);
 

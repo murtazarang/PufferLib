@@ -2,6 +2,7 @@
 #include <math.h>
 #include "raylib.h"
 #include <stdio.h>
+#include <string.h>
 
 #define SELECT_CARD_1 0
 #define SELECT_CARD_2 1
@@ -18,7 +19,7 @@
 #define PLACE_CARD_8 12
 #define PLACE_CARD_9 13
 #define TICK_RATE 1.0f/60.0f
-#define MAX_EPISODE_LENGTH 30
+#define NUM_OBS 114
 
 const Color PUFF_RED = (Color){187, 0, 0, 255};
 const Color PUFF_CYAN = (Color){0, 187, 187, 255};
@@ -55,7 +56,7 @@ struct CTripleTriad {
     int** board_states;
     int width;
     int height;
-    int game_over;
+    int max_episode_steps;
     int num_cards;
     int*** cards_in_hand;
     int* card_selected;
@@ -92,7 +93,7 @@ void generate_cards_in_hand(CTripleTriad* env) {
     for(int i=0; i< 2; i++) {
         for(int j=0; j< 5; j++) {
             for(int k=0; k< 4; k++) {
-                env->cards_in_hand[i][j][k] = (rand() % 7) + 1;
+                env->cards_in_hand[i][j][k] = (rand_r(&env->rng) % 7) + 1;
             }
         }
     }
@@ -266,11 +267,10 @@ void compute_observations(CTripleTriad* env) {
 }
 
 void c_reset(CTripleTriad* env) {
-    env->game_over = 0;
     for(int i=0; i< 2; i++) {
         for(int j=0; j< 5; j++) {
             for(int k=0; k< 4; k++) {
-                env->cards_in_hand[i][j][k] = (rand() % 7) + 1;
+                env->cards_in_hand[i][j][k] = (rand_r(&env->rng) % 7) + 1;
             }
         }
     }
@@ -300,7 +300,6 @@ void c_reset(CTripleTriad* env) {
     for(int i=0; i< 2; i++) {
         env->score[i] = 5;
     }
-    env->terminals[0] = 0;
     compute_observations(env);
     env->tick = 0;
     env->episode_length = 0;
@@ -358,13 +357,11 @@ void check_win_condition(CTripleTriad* env, int player) {
         if (env->score[0] == env->score[1]) {
             env->terminals[0] = 1;
             env->rewards[0] = 0.0;
-            env->game_over = 1;
         } else {
             int winner = env->score[0] > env->score[1] ? 1 : -1;
             env->terminals[0] = 1;
             env->rewards[0] = winner; // 1 for player win, -1 for opponent win
             env->episode_return += winner;
-            env->game_over = 1;
         }
     }
     return;
@@ -384,7 +381,7 @@ int get_bot_card_placement(CTripleTriad* env) {
     
     // Randomly select a valid placement
     if (num_valid_placements > 0) {
-        return valid_placements[rand() % num_valid_placements];
+        return valid_placements[rand_r(&env->rng) % num_valid_placements];
     }
 
     // If no valid placements, return 0 (this should not happen in a normal game)
@@ -404,7 +401,7 @@ int get_bot_card_selection(CTripleTriad* env) {
 
     // Randomly select a valid card
     if (num_valid_selections > 0) {
-        return valid_selections[rand() % num_valid_selections];
+        return valid_selections[rand_r(&env->rng) % num_valid_selections];
     }
 
     // If no valid selections, return 0 (this should not happen in a normal game)
@@ -466,23 +463,10 @@ void check_card_conversions(CTripleTriad* env, int card_placement, int player) {
 void c_step(CTripleTriad* env) {
     env->episode_length += 1;
     env->rewards[0] = 0.0;
+    env->terminals[0] = 0;
+    env->truncations[0] = 0;
     int action = env->actions[0];
 
-    env->truncations[0] = 0;
-    if (env->episode_length >= MAX_EPISODE_LENGTH && !env->game_over) {
-        env->truncations[0] = 1;
-        env->game_over = 1;
-        env->episode_return -= 1.0;
-        env->rewards[0] -= 1.0;
-    }
-
-    // reset the game if game over
-    if (env->game_over == 1) {
-        env->perf = (env->score[0] > env->score[1]) ? 1.0 : 0.0;
-        add_log(env);
-        c_reset(env);
-        return;
-    }
     // select a card if the card is in the range of 1-5 and the card is not placed
     if (action >= SELECT_CARD_1 && action <= SELECT_CARD_5 ) {
         // Prevent model from just swapping between selected cards to avoid playing
@@ -531,10 +515,22 @@ void c_step(CTripleTriad* env) {
             
         }
     }
-    if (env->terminals[0] == 1) {
-        env->game_over=1;
+    if (env->terminals[0] == 0 && env->episode_length >= env->max_episode_steps) {
+        env->truncations[0] = 1;
+        env->episode_return -= 1.0;
+        env->rewards[0] -= 1.0;
     }
     compute_observations(env);
+
+    // reset the game if game over
+    if (env->terminals[0] == 1 || env->truncations[0] == 1) {
+        env->perf = (env->score[0] > env->score[1]) ? 1.0 : 0.0;
+        add_log(env);
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, NUM_OBS*sizeof(float));
+        }
+        c_reset(env);
+    }
 }
 
 typedef struct Client Client;

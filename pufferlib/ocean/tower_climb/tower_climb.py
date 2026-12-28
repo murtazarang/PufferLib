@@ -8,7 +8,7 @@ from pufferlib.ocean.tower_climb import binding
 class TowerClimb(pufferlib.PufferEnv):
     def __init__(self, num_envs=4096, render_mode=None, report_interval=1,
             num_maps=50, reward_climb_row = .25, reward_fall_row = 0, reward_illegal_move = -0.01,
-            reward_move_block = 0.2, buf = None, seed=0):
+            reward_move_block = 0.2, max_episode_steps=61, buf = None, seed=0):
 
         # env
         self.num_agents = num_envs
@@ -28,7 +28,8 @@ class TowerClimb(pufferlib.PufferEnv):
             num_envs, seed,
             num_maps=num_maps, reward_climb_row=reward_climb_row,
             reward_fall_row=reward_fall_row, reward_illegal_move=reward_illegal_move,
-            reward_move_block=reward_move_block, state=self.c_state)
+            reward_move_block=reward_move_block, max_episode_steps=max_episode_steps,
+            state=self.c_state)
 
     def reset(self, seed=None):
         binding.vec_reset(self.c_envs, seed)

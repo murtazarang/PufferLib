@@ -100,7 +100,7 @@ def make_performance_empiric(count_n=0, count_std=0, bandwidth=1, buf=None, **kw
 
 def make_stochastic(p=0.7, horizon=100, buf=None, **kwargs):
     from . import sanity
-    env = sanity.Stochastic(p=p, horizon=100)
+    env = sanity.Stochastic(p=p, horizon=horizon)
     env = pufferlib.EpisodeStats(env)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
 
@@ -141,7 +141,6 @@ MAKE_FUNCTIONS = {
     'terraform': 'Terraform',
     'template': 'Template',
     'tripletriad': 'TripleTriad',
-    'tactical': 'Tactical',
     'target': 'Target',
     'go': 'Go',
     'rware': 'Rware',
@@ -150,7 +149,6 @@ MAKE_FUNCTIONS = {
     'grid': 'Grid',
     'shared_pool': 'PyCPR',
     'impulse_wars': 'ImpulseWars',
-    'drive': 'Drive',
     'pacman': 'Pacman',
     'tmaze': 'TMaze',
     'checkers': 'Checkers',

@@ -27,6 +27,7 @@ int main() {
         .size_z = 8,
         .num_agents = 1024,
         .num_armies = 8,
+        .rng = 42,
     };
     init(&env);
 

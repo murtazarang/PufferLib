@@ -1,7 +1,7 @@
 #include "tmaze.h"
 
 int main() {
-    TMaze env = {.size = 8};
+    TMaze env = {.size = 8, .rng = 1};
     allocate_TMaze(&env);
 
     c_reset(&env);

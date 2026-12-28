@@ -194,8 +194,8 @@ void place_random_entities(CTrashPickupEnv* env, int count, int item_type, int g
     int placed = 0;
     while (placed < count) 
     {
-        int x = rand() % env->grid_size;
-        int y = rand() % env->grid_size;
+        int x = rand_r(&env->rng) % env->grid_size;
+        int y = rand_r(&env->rng) % env->grid_size;
 
         GridCell* gridCell = &env->grid[get_grid_index(env, x, y)];
 
@@ -383,6 +383,7 @@ void c_step(CTrashPickupEnv* env) {
     }
 
     env->current_step++;
+    compute_observations(env);
     if (env->current_step >= env->max_steps || is_episode_over(env)) 
     {
         memset(is_episode_over(env) ? env->terminals : env->truncations, 1, sizeof(unsigned char) * env->num_agents);
@@ -392,8 +393,9 @@ void c_step(CTrashPickupEnv* env) {
         log.episode_length = env->current_step;
         log.episode_return = env->total_episode_reward;
 
+        int start_index = get_entity_type_start_index(env, TRASH);
         int total_trash_not_collected = 0;
-        for (int i = env->num_agents + 1; i < env->num_agents + env->num_trash; i++) 
+        for (int i = start_index; i < start_index + env->num_trash; i++) 
         {
             total_trash_not_collected += env->entities[i].presence;
         }
@@ -402,10 +404,11 @@ void c_step(CTrashPickupEnv* env) {
         log.score = log.trash_collected;
         log.perf = log.score / env->num_trash;
         add_log(env, &log);
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, env->total_num_obs*sizeof(char));
+        }
         c_reset(env);
     }
-
-    compute_observations(env);
 }
 
 void c_close(CTrashPickupEnv* env) {

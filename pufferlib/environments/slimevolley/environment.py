@@ -13,14 +13,14 @@ import pufferlib.environments
 def env_creator(name='SlimeVolley-v0'):
     return functools.partial(make, name)
 
-def make(name, render_mode='rgb_array', buf=None, seed=0):
+def make(name, render_mode='rgb_array', max_episode_steps=600, buf=None, seed=0):
     if name == 'slimevolley':
         name = 'SlimeVolley-v0'
 
     from slimevolleygym import SlimeVolleyEnv
     SlimeVolleyEnv.atari_mode = True
     env = SlimeVolleyEnv()
-    env.policy.predict = lambda obs: np.random.randint(0, 2, 3)
+    env.t_limit = 5*max_episode_steps # SkipWrapper runs 5 frames per step
     env = SlimeVolleyMultiDiscrete(env)
     env = SkipWrapper(env, repeat_count=4)
     env = shimmy.GymV21CompatibilityV0(env=env)
@@ -37,10 +37,12 @@ class SlimeVolleyMultiDiscrete(gym.Wrapper):
         #    [2 for _ in range(env.action_space.n)])
 
     def reset(self, seed=None):
+        self.env.policy.reset()
         return self.env.reset().astype(np.float32)
 
     def step(self, action):
         obs, reward, done, info = self.env.step(action)
+        info['TimeLimit.truncated'] = done and info['ale.lives'] > 0 and info['ale.otherLives'] > 0
         # Give each state entry its library name; reports flatten these to "state/x"
         for key in ('state', 'otherState'):
             info[key] = dict(zip(STATE_NAMES, info[key].tolist()))

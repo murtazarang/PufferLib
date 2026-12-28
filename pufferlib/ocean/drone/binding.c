@@ -7,6 +7,7 @@
 static int my_init(Env *env, PyObject *args, PyObject *kwargs) {
     env->num_agents = unpack(kwargs, "num_agents");
     env->max_rings = unpack(kwargs, "max_rings");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init(env);
     return 0;
 }

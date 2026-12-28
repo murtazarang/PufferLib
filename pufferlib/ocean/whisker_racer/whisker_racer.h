@@ -64,7 +64,6 @@ typedef struct WhiskerRacer {
     unsigned char* truncations;
     unsigned char* masks;
     float* final_observations;
-    int i;
 
     int debug;
     unsigned int rng;
@@ -194,7 +193,7 @@ void close_client(Client* client) {
 }
 
 void get_random_start(WhiskerRacer* env) {
-    int start_idx = rand() % env->track.total_points;
+    int start_idx = rand_r(&env->rng) % env->track.total_points;
     env->near_point_idx = start_idx;
 
     env->px = env->track.centerline[start_idx].x;
@@ -242,13 +241,6 @@ void reset_round(WhiskerRacer* env) {
     env->vx = 0.0f;
     env->vy = 0.0f;
     env->v = env->maxv;
-}
-
-void c_reset(WhiskerRacer* env) {
-    compute_observations(env);
-    env->score = 0;
-    reset_round(env);
-    env->tick = 0;
 }
 
 // Line segment intersection helper function
@@ -353,16 +345,13 @@ void calc_whisker_lengths(WhiskerRacer* env) {
         if (*lengths[w] < 0.05f) { // Car has crashed
             for (int j = 0; j < 2; j++) *lengths[j] = 0.0f;
             env->terminals[0] = 1;
-            add_log(env);
-            c_reset(env);
+            return;
         }
     }
 
     if (*lengths[0] >= 0.99f && *lengths[1] >= 0.99f) { // Car probably left the track
         for (int j = 0; j < 2; j++) *lengths[j] = 0.0f;
         env->terminals[0] = 1;
-        add_log(env);
-        c_reset(env);
     }
 }
 
@@ -434,25 +423,26 @@ void GenerateRandomControlPoints(WhiskerRacer* env) {
 
     int n = env->num_points;
 
-    if (env->method == -1) {
-        env->method = rand() % 3;
+    int method = env->method;
+    if (method == -1) {
+        method = rand_r(&env->rng) % 3;
     }
 
-    if (env->method == 0) {
+    if (method == 0) {
         // Randomly choose distinct, non-adjacent indices for tight and medium corners
-        int opt1 = rand() % n;
+        int opt1 = rand_r(&env->rng) % n;
         int opt2;
         do {
-            opt2 = rand() % n;
+            opt2 = rand_r(&env->rng) % n;
         } while (opt2 == opt1 || abs(opt2 - opt1) == 1 || abs(opt2 - opt1) == n - 1);
 
         int opt3, opt4;
         do {
-            opt3 = rand() % n;
+            opt3 = rand_r(&env->rng) % n;
         } while (opt3 == opt1 || opt3 == opt2);
 
         do {
-            opt4 = rand() % n;
+            opt4 = rand_r(&env->rng) % n;
         } while (opt4 == opt1 || opt4 == opt2 || opt4 == opt3 || abs(opt4 - opt3) == 1 || abs(opt4 - opt3) == n - 1);
 
         // Generate control points
@@ -461,18 +451,18 @@ void GenerateRandomControlPoints(WhiskerRacer* env) {
 
             float dist_from_center;
             if (i == opt1) {
-                dist_from_center = env->height * 0.2 + (rand() % 30);
+                dist_from_center = env->height * 0.2 + (rand_r(&env->rng) % 30);
             } else if (i == opt2 || i == opt3) {
-                dist_from_center = env->height * 0.3 + (rand() % 40);
+                dist_from_center = env->height * 0.3 + (rand_r(&env->rng) % 40);
             } else {
-                dist_from_center = env->height * 0.5 + (rand() % 30);
+                dist_from_center = env->height * 0.5 + (rand_r(&env->rng) % 30);
             }
 
             env->track.controls[i].position.x = center_x + dist_from_center * cosf(angle);
             env->track.controls[i].position.y = center_y + dist_from_center * 0.8f * sinf(angle);
         }
     } // end method 0
-    else if (env->method == 1) {
+    else if (method == 1) {
 
         int corner_types[n];
         int assigned[n];
@@ -488,7 +478,7 @@ void GenerateRandomControlPoints(WhiskerRacer* env) {
             int attempts = 0;
             int pos;
             do {
-                pos = rand() % n;
+                pos = rand_r(&env->rng) % n;
                 bool valid = (assigned[pos] == 0);
                 if (valid) break;
                 attempts++;
@@ -505,7 +495,7 @@ void GenerateRandomControlPoints(WhiskerRacer* env) {
             int attempts = 0;
             int pos;
             do {
-                pos = rand() % n;
+                pos = rand_r(&env->rng) % n;
                 int prev_prev = (pos - 2 + n) % n;
                 int prev = (pos - 1 + n) % n;
                 int next = (pos + 1) % n;
@@ -541,11 +531,11 @@ void GenerateRandomControlPoints(WhiskerRacer* env) {
 
             float dist_from_center;
             if (corner_types[i] == 0) {
-                dist_from_center = env->height * 0.35 + (rand() % 30);
+                dist_from_center = env->height * 0.35 + (rand_r(&env->rng) % 30);
             } else if (corner_types[i] == 1) {
-                dist_from_center = env->height * 0.45 + (rand() % 40);
+                dist_from_center = env->height * 0.45 + (rand_r(&env->rng) % 40);
             } else {
-                dist_from_center = env->height * 0.6 + (rand() % 30);
+                dist_from_center = env->height * 0.6 + (rand_r(&env->rng) % 30);
             }
 
             env->track.controls[i].position.x = center_x + dist_from_center * 1.2f * cosf(angle);
@@ -559,17 +549,17 @@ void GenerateRandomControlPoints(WhiskerRacer* env) {
         float track_stretch_x = 1.0;
         float track_stretch_y = 0.6;
 
-        float freq1 = 2.0f + (rand() % 5);
-        float amp1 = (1.0f / freq1) * (0.9f + 0.2f * (rand() % 100) / 100.0f);
-        float phase1 = PI2 * (rand() % 100) / 100.0f;
+        float freq1 = 2.0f + (rand_r(&env->rng) % 5);
+        float amp1 = (1.0f / freq1) * (0.9f + 0.2f * (rand_r(&env->rng) % 100) / 100.0f);
+        float phase1 = PI2 * (rand_r(&env->rng) % 100) / 100.0f;
 
-        float freq2 = 1.0f + (rand() % 2);
-        float amp2 = 0.2f + 0.2f * (rand() % 100) / 100.0f;
-        float phase2 = PI2 * (rand() % 100) / 100.0f;
+        float freq2 = 1.0f + (rand_r(&env->rng) % 2);
+        float amp2 = 0.2f + 0.2f * (rand_r(&env->rng) % 100) / 100.0f;
+        float phase2 = PI2 * (rand_r(&env->rng) % 100) / 100.0f;
 
-        float freq3 = 10.0f + 0.5f * (rand() % 3);
-        float amp3 = 0.3f + 0.1f * (rand() % 100) / 100.0f;
-        float phase3 = PI2 * (rand() % 100) / 100.0f;
+        float freq3 = 10.0f + 0.5f * (rand_r(&env->rng) % 3);
+        float amp3 = 0.3f + 0.1f * (rand_r(&env->rng) % 100) / 100.0f;
+        float phase3 = PI2 * (rand_r(&env->rng) % 100) / 100.0f;
 
         for (int i = 0; i < n; i++) {
             float angle = (PI2 * i) / n;
@@ -723,6 +713,17 @@ void GenerateRandomTrack(WhiskerRacer* env) {
     GenerateTrackCenterline(env);
     GenerateTrackEdges(env);
     GenerateCurbs(env);
+}
+
+void c_reset(WhiskerRacer* env) {
+    if (env->track.total_points == 0) {
+        GenerateRandomTrack(env);
+        env->texture_initialized = 0;
+    }
+    env->score = 0;
+    reset_round(env);
+    env->tick = 0;
+    compute_observations(env);
 }
 
 void TopDownTexture(WhiskerRacer* env, RenderTexture2D* mode7RenderTexture, Vector2* center_points) {
@@ -901,8 +902,11 @@ void c_render(WhiskerRacer* env) {
 
     if (env->render_many)
     {
+        unsigned int rng = env->rng;
+        env->rng = rand();
         env->method = rand() % 3;
         GenerateRandomTrack(env);
+        env->rng = rng;
     }
 
     Vector2* center_points = malloc(sizeof(Vector2) * (env->track.total_points + 3));
@@ -942,10 +946,6 @@ void init(WhiskerRacer* env) {
     env->frw_ang = env->w_ang;
 
     env->texture_initialized = 0;
-
-    srand(env->rng + env->i);
-
-    GenerateRandomTrack(env);
 }
 
 void allocate(WhiskerRacer* env) {
@@ -993,6 +993,9 @@ void step_frame(WhiskerRacer* env, float action) {
     else if (env->py > env->height) env->py = env->height;
 
     calc_whisker_lengths(env);
+    if (env->terminals[0]) {
+        return;
+    }
 
     update_radial_progress(env);
 }
@@ -1005,6 +1008,16 @@ void c_step(WhiskerRacer* env) {
     for (int i = 0; i < env->frameskip; i++) {
         env->tick += 1;
         step_frame(env, action);
+        if (env->terminals[0]) {
+            break;
+        }
     }
     compute_observations(env);
+    if (env->terminals[0]) {
+        add_log(env);
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, 3*sizeof(float));
+        }
+        c_reset(env);
+    }
 }

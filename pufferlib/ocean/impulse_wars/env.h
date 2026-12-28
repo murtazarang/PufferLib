@@ -294,9 +294,9 @@ void computeNearObs(iwEnv *e, const droneEntity *drone, const uint16_t discreteO
 void computeObs(iwEnv *e) {
     for (uint8_t agentIdx = 0; agentIdx < e->numAgents; agentIdx++) {
         droneEntity *agentDrone = safe_array_get_at(e->drones, agentIdx);
-        // if the drone is dead, only compute observations if it died
-        // this step and it isn't out of bounds
-        if (agentDrone->livesLeft == 0 && (!agentDrone->diedThisStep || agentDrone->mapCellIdx == -1)) {
+        // if the drone is out of lives, only compute observations if it
+        // died this step
+        if (agentDrone->livesLeft == 0 && !e->masks[agentIdx]) {
             continue;
         }
 
@@ -523,6 +523,9 @@ void setEnvFrameRate(iwEnv *e) {
     e->frameSkip = frameRate / TRAINING_ACTIONS_PER_SECOND;
 
     e->totalSteps = ROUND_STEPS * frameRate;
+    if (e->isTraining && e->maxEpisodeSteps != 0) {
+        e->totalSteps = e->maxEpisodeSteps * e->frameSkip;
+    }
     e->totalSuddenDeathSteps = SUDDEN_DEATH_STEPS * frameRate;
 }
 
@@ -561,9 +564,6 @@ iwEnv *initEnv(iwEnv *e, uint8_t numDrones, uint8_t numAgents, int8_t mapIdx, ui
     e->randState = seed;
     e->needsReset = false;
 
-    b2WorldDef worldDef = b2DefaultWorldDef();
-    worldDef.gravity = (b2Vec2){.x = 0.0f, .y = 0.0f};
-    e->worldID = b2CreateWorld(&worldDef);
     e->pinnedMapIdx = mapIdx;
     e->mapIdx = -1;
 
@@ -616,13 +616,12 @@ void setRewards(iwEnv *e, float winReward, float selfKillPunishment, float enemy
 }
 
 void clearEnv(iwEnv *e) {
-    // rewards get cleared in stepEnv every step
-    // memset(e->masks, 1, e->numAgents * sizeof(uint8_t));
-    memset(e->terminals, 0x0, e->numAgents * sizeof(uint8_t));
-    memset(e->truncations, 0x0, e->numAgents * sizeof(uint8_t));
-
     e->episodeLength = 0;
     memset(e->stats, 0x0, sizeof(e->stats));
+    memset(e->spawnedWeaponPickups, 0x0, sizeof(e->spawnedWeaponPickups));
+    if (e->suddenDeathWallsPlaced) {
+        clearPaths(e);
+    }
 
     for (uint8_t i = 0; i < e->numDrones; i++) {
         droneEntity *drone = safe_array_get_at(e->drones, i);
@@ -711,6 +710,11 @@ void destroyEnv(iwEnv *e) {
 void resetEnv(iwEnv *e) {
     clearEnv(e);
     setupEnv(e);
+
+#ifdef __EMSCRIPTEN__
+    lastFrameTime = emscripten_get_now();
+    accumulator = 0.0;
+#endif
 }
 
 float computeReward(iwEnv *e, droneEntity *drone) {
@@ -790,9 +794,13 @@ const float REWARD_EPS = 1.0e-6f;
 void computeRewards(iwEnv *e, const bool roundOver, const int8_t winner, const int8_t winningTeam) {
     if (roundOver && winner != -1 && winner < e->numAgents) {
         e->rewards[winner] += e->winReward;
+        e->stats[winner].returns += e->winReward;
     }
 
     for (uint8_t i = 0; i < e->numDrones; i++) {
+        if (i < e->numAgents && !e->masks[i]) {
+            continue;
+        }
         float reward = 0.0f;
         droneEntity *drone = safe_array_get_at(e->drones, i);
         reward = computeReward(e, drone);
@@ -1038,11 +1046,6 @@ void stepEnv(iwEnv *e) {
     if (e->needsReset) {
         DEBUG_LOG("Resetting environment");
         resetEnv(e);
-
-#ifdef __EMSCRIPTEN__
-        lastFrameTime = emscripten_get_now();
-        accumulator = 0.0;
-#endif
     }
 
 #ifndef NDEBUG
@@ -1074,6 +1077,11 @@ void stepEnv(iwEnv *e) {
     // reset reward buffer
     memset(e->rewards, 0x0, e->numAgents * sizeof(float));
     memset(e->terminals, 0x0, e->numAgents * sizeof(uint8_t));
+    memset(e->truncations, 0x0, e->numAgents * sizeof(uint8_t));
+    for (uint8_t i = 0; i < e->numAgents; i++) {
+        const droneEntity *drone = safe_array_get_at(e->drones, i);
+        e->masks[i] = drone->livesLeft != 0;
+    }
 
     for (int i = 0; i < e->frameSkip; i++) {
 #ifdef __EMSCRIPTEN__
@@ -1169,6 +1177,7 @@ void stepEnv(iwEnv *e) {
             bool allAliveOnSameTeam = false;
             bool roundOver = false;
             uint8_t deadDrones = 0;
+            uint8_t deadAgents = 0;
             for (uint8_t i = 0; i < e->numDrones; i++) {
                 droneEntity *drone = safe_array_get_at(e->drones, i);
                 if (drone->livesLeft != 0) {
@@ -1190,12 +1199,10 @@ void stepEnv(iwEnv *e) {
                 } else {
                     deadDrones++;
                     if (i < e->numAgents) {
+                        deadAgents++;
                         if (drone->diedThisStep) {
                             e->terminals[i] = 1;
                         }
-                        // else {
-                        //     e->masks[i] = 0;
-                        // }
                     }
                 }
             }
@@ -1208,6 +1215,11 @@ void stepEnv(iwEnv *e) {
             if (e->teamsEnabled && allAliveOnSameTeam) {
                 roundOver = true;
                 lastAlive = -1;
+            }
+            // only scripted drones are left, nobody can win
+            if (!roundOver && deadAgents != 0 && deadAgents == e->numAgents) {
+                roundOver = true;
+                lastAliveTeam = -1;
             }
             // if the enemy drone(s) are scripted don't enable sudden death
             // so that the agent has to work for victories
@@ -1227,10 +1239,12 @@ void stepEnv(iwEnv *e) {
             if (roundOver) {
                 if (e->isTraining && e->numDrones != e->numAgents && e->stepsLeft == 0 && deadDrones < e->numDrones - 1 && !allAliveOnSameTeam) {
                     DEBUG_LOG("truncating episode");
-                    memset(e->truncations, 1, e->numAgents * sizeof(uint8_t));
+                    for (uint8_t i = 0; i < e->numAgents; i++) {
+                        e->truncations[i] = e->masks[i] && !e->terminals[i];
+                    }
                 } else {
                     DEBUG_LOG("terminating episode");
-                    memset(e->terminals, 1, e->numAgents * sizeof(uint8_t));
+                    memcpy(e->terminals, e->masks, e->numAgents * sizeof(uint8_t));
                 }
 
                 Log log = {0};
@@ -1288,6 +1302,17 @@ void stepEnv(iwEnv *e) {
 #endif
 
     computeObs(e);
+
+    if (e->final_observations) {
+        for (uint8_t i = 0; i < e->numAgents; i++) {
+            if (e->terminals[i] || e->truncations[i]) {
+                memcpy(e->final_observations + i * e->obsBytes, e->observations + i * e->obsBytes, e->obsBytes);
+            }
+        }
+    }
+    if (e->needsReset) {
+        resetEnv(e);
+    }
 }
 
 #endif

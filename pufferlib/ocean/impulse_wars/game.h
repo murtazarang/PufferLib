@@ -1724,6 +1724,12 @@ void createSuddenDeathWalls(iwEnv *e, const b2Vec2 startPos, const b2Vec2 size) 
     }
 }
 
+// the cached paths of the scripted drones depend on the placed walls
+void clearPaths(iwEnv *e) {
+    const uint32_t numCells = e->map->rows * e->map->columns;
+    memset(e->mapPathing[e->mapIdx].paths, UINT8_MAX, numCells * numCells * sizeof(uint8_t));
+}
+
 void handleSuddenDeath(iwEnv *e) {
     ASSERT(e->suddenDeathSteps == 0);
     if (e->suddenDeathWallCounter >= e->map->maxSuddenDeathWalls) {
@@ -1733,6 +1739,7 @@ void handleSuddenDeath(iwEnv *e) {
     // create new walls that will close in on the arena
     e->suddenDeathWallCounter++;
     e->suddenDeathWallsPlaced = true;
+    clearPaths(e);
 
     const float leftX = (e->suddenDeathWallCounter - 1) * WALL_THICKNESS;
     const float yOffset = (WALL_THICKNESS * (e->suddenDeathWallCounter - 1)) + (WALL_THICKNESS / 2);

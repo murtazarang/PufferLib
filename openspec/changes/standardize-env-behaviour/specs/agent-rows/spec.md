@@ -366,4 +366,4 @@ An env that reports episode sums SHALL report each ended episode once, with the 
 
 #### Scenario: Length in agent steps
 - **WHEN** a stable_retro game has 363 agent steps (`SR-V2`)
-- **THEN** its `episode_length` is 363, not the number of emulator frames
+- **THEN** its logged length (`info['episode']['l']` of `RecordEpisodeStatistics`) is 363, not the number of emulator frames

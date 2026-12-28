@@ -6,6 +6,7 @@
 static int my_init(Env *env, PyObject *args, PyObject *kwargs) {
   env->size = unpack(kwargs, "size");
   env->frameskip = unpack(kwargs, "frameskip");
+  env->max_episode_steps = unpack(kwargs, "max_episode_steps");
   return 0;
 }
 

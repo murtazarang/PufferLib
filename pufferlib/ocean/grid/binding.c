@@ -20,20 +20,19 @@ static PyObject* my_shared(PyObject* self, PyObject* args, PyObject* kwargs) {
     env.max_size = max_size;
     init_grid(&env);
 
-    srand(time(NULL));
-    int start_seed = rand();
     for (int i = 0; i < num_maps; i++) {
+        unsigned int rng = 1 + i;
         int sz = size;
         if (size == -1) {
-            sz = 5 + (rand() % (max_size-5));
+            sz = 5 + (rand_r(&rng) % (max_size-5));
         }
 
         if (sz % 2 == 0) {
             sz -= 1;
         }
 
-        float difficulty = (float)rand()/(float)(RAND_MAX);
-        create_maze_level(&env, sz, sz, difficulty, start_seed + i);
+        float difficulty = (float)rand_r(&rng)/(float)(RAND_MAX);
+        create_maze_level(&env, sz, sz, difficulty, &rng);
         init_state(&levels[i], max_size, 1);
         get_state(&env, &levels[i]);
     }

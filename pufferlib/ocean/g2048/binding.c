@@ -1,7 +1,13 @@
 #include "g2048.h"
 
 #define Env Game
+#define MY_SEED
 #include "../env_binding.h"
+
+static void my_seed(Env* env, uint64_t seed) {
+    env->rng = seed;
+    init(env);
+}
 
 static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->can_go_over_65536 = unpack(kwargs, "can_go_over_65536");

@@ -30,8 +30,8 @@ def make(name, num_envs=1, render_mode='rgb_array', buf=None, seed=0, **kwargs):
 
 class ManiPufferEnv(pufferlib.PufferEnv):
     def __init__(self, name, num_envs=1, solver_position_iterations=15,
-            sim_steps_per_control=5, control_freq=20, render_mode='rgb_array',
-            log_interval=16, buf=None, seed=0):
+            sim_steps_per_control=5, control_freq=20, max_episode_steps=None,
+            render_mode='rgb_array', log_interval=16, buf=None, seed=0):
         sim_freq = int(sim_steps_per_control * control_freq)
         sim_config = {
             'scene_config': {
@@ -40,26 +40,16 @@ class ManiPufferEnv(pufferlib.PufferEnv):
             'sim_freq': sim_freq,
             'control_freq': control_freq
         }
-        self.env = gym.make(name, reward_mode='delta', num_envs=num_envs,
-            render_mode=render_mode, sim_config=sim_config)
-        self.env = ManiSkillVectorEnv(self.env, auto_reset=True, ignore_terminations=False, record_metrics=True)
+        if max_episode_steps is None:
+            max_episode_steps = 100 if name == 'PegInsertionSide-v1' else 50
+
+        self.env = gym.make(name, num_envs=num_envs, render_mode=render_mode,
+            sim_config=sim_config, max_episode_steps=max_episode_steps)
+        self.env = ManiSkillVectorEnv(self.env, auto_reset=False, ignore_terminations=False, record_metrics=True)
         self.agents_per_batch = num_envs
 
-        obs_space = self.env.observation_space
-        self.single_observation_space = gym.spaces.Box(
-            low=obs_space.low[0],
-            high=obs_space.high[0],
-            shape=obs_space.shape[1:],
-            dtype=obs_space.dtype,
-        )
-
-        atn_space = self.env.action_space
-        self.single_action_space = gym.spaces.Box(
-            low=atn_space.low[0],
-            high=atn_space.high[0],
-            shape=atn_space.shape[1:],
-            dtype=atn_space.dtype,
-        )
+        self.single_observation_space = self.env.single_observation_space
+        self.single_action_space = self.env.single_action_space
 
         self.render_mode = render_mode
         self.num_agents = num_envs
@@ -68,48 +58,70 @@ class ManiPufferEnv(pufferlib.PufferEnv):
 
         self.env_id = np.arange(num_envs)
 
-        self.logs = defaultdict(list)
-        
+        self.rng = np.random.default_rng(seed)
+        self.returns = torch.zeros(num_envs, device=self.env.device)
+        self.logs = defaultdict(float)
+
         super().__init__(buf)
 
-    def _flatten_info(self, info):
-        if "final_info" in info:
-            mask = info["_final_info"]
-            for k, v in info["final_info"]["episode"].items():
-                self.logs[k].append(v[mask].float().mean().item())
+    def reset(self, seed=None):
+        if seed is None:
+            with torch.random.fork_rng():
+                torch.manual_seed(int(self.rng.integers(2**31)))
+                obs, _ = self.env.reset()
+        else:
+            self.rng = np.random.default_rng(seed)
+            obs, _ = self.env.reset(seed=int(self.rng.integers(2**31)), options={'reconfigure': True})
 
-    def reset(self, seed=0):
-        obs, info = self.env.reset()
-        #self.observations = torch.nan_to_num(obs)
-        self.observations = torch.clamp(torch.nan_to_num(obs), -5, 5)
-        self.observations = obs / 20.0
-        self._flatten_info(info)
-        return obs, []
+        self.observations[:] = torch.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0).cpu()
+        self.returns[:] = 0
+        self.logs = defaultdict(float)
+        self.tick = 0
+        return self.observations, []
 
     def step(self, actions):
         obs, reward, terminated, truncated, info = self.env.step(actions)
-        collapsed = torch.where(torch.isnan(obs).sum(1) > 0)[0]
-        if len(collapsed) > 0:
-            obs, _ = self.env.reset(options={'env_idx': collapsed})
+        bad = ~(torch.isfinite(obs).all(1) & torch.isfinite(reward))
+        reward = torch.where(bad, 0.0, reward)
+        terminated = terminated | bad
+        truncated = truncated & ~terminated
+        self.returns += reward
 
-        self.observations = torch.clamp(torch.nan_to_num(obs), -5, 5)
-        #self.observations = obs / 20.0 #torch.nan_to_num(obs)
-        self.rewards = reward
-        self.terminated = terminated
-        self.truncated = truncated
-        self._flatten_info(info)
+        obs = torch.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
+        if self.final_observations is not None:
+            self.final_observations[:] = obs.cpu()
 
-        self.infos = []
+        ended = torch.where(terminated | truncated)[0]
+        if len(ended) > 0:
+            episode = info['episode']
+            episode['return'] = self.returns
+            episode['reward'] = self.returns / episode['episode_len']
+            for k, v in episode.items():
+                self.logs[k] += v[ended].float().sum().item()
+
+            self.logs['nan_end'] += bad.sum().item()
+            self.logs['n'] += len(ended)
+            self.returns[ended] = 0
+
+            with torch.random.fork_rng():
+                torch.manual_seed(int(self.rng.integers(2**31)))
+                obs, _ = self.env.reset(options={'env_idx': ended})
+
+            obs = torch.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
+
+        self.observations[:] = obs.cpu()
+        self.rewards[:] = reward.cpu()
+        self.terminals[:] = terminated.cpu()
+        self.truncations[:] = truncated.cpu()
+
+        infos = []
         self.tick += 1
-        if self.tick % self.log_interval == 0:
-            info = {}
-            for k, v in self.logs.items():
-                info[k] = np.mean(v)
+        if self.tick % self.log_interval == 0 and self.logs['n'] > 0:
+            n = self.logs['n']
+            infos.append({k: v if k in ('n', 'nan_end') else v / n for k, v in self.logs.items()})
+            self.logs = defaultdict(float)
 
-            self.logs = defaultdict(list)
-            self.infos.append(info)
-
-        return obs, reward, terminated, truncated, self.infos
+        return self.observations, self.rewards, self.terminals, self.truncations, infos
 
     def render(self):
         return self.env.render()[0].cpu().numpy()

@@ -41,7 +41,6 @@ const unsigned char TARGET = 2;
 #define OBSERVATION_SIZE (2*VISION + 1)
 #define TOTAL_OBS (OBSERVATION_SIZE*OBSERVATION_SIZE + 4)
 #define DOZER_STEP_HEIGHT 5.0f 
-struct timespec ts;
 
 typedef struct Log Log;
 struct Log {
@@ -90,7 +89,7 @@ typedef struct Terraform {
     float* map;
     float* target_map;
     int num_agents;
-    int reset_frequency;
+    int max_episode_steps;
     float reward_scale;
     float initial_total_delta;  
     float current_total_delta; 
@@ -107,10 +106,6 @@ typedef struct Terraform {
     float* quadrant_volume_deltas;
     float* quadrant_centroids;
 } Terraform;
-
-float randf(float min, float max) {
-    return min + (max - min)*(float)rand()/(float)RAND_MAX;
-}
 
 void perlin_noise(float* map, int width, int height,
         float base_frequency, int octaves, int offset_x, int offset_y, float glob_scale) {
@@ -159,6 +154,9 @@ int map_idx(Terraform* env, float x, float y) {
 void calculate_total_delta(Terraform* env) {
     env->initial_total_delta = 0.0f;
     env->current_total_delta = 0.0f;
+    memset(env->quadrant_deltas, 0, env->num_quadrants*sizeof(float));
+    memset(env->quadrant_volume_deltas, 0, env->num_quadrants*sizeof(float));
+    memset(env->volume_deltas, 0, env->num_quadrants*sizeof(float));
     // Calculate total volume in original and target maps
     float original_volume = 0.0f;
     float target_volume = 0.0f;
@@ -211,6 +209,14 @@ void assign_quadrant_centroids(Terraform* env) {
         env->quadrant_centroids[i*2] = centroid_x;
         env->quadrant_centroids[i*2 + 1] = centroid_y;
     }
+}
+
+void make_map(Terraform* env) {
+    int offset_x = rand_r(&env->rng) % 10000;
+    int offset_y = rand_r(&env->rng) % 10000;
+    memset(env->orig_map, 0, env->size*env->size*sizeof(float));
+    perlin_noise(env->orig_map, env->size, env->size, 1.0/(env->size / 4.0), 8, offset_x, offset_y, MAX_DIRT_HEIGHT+20);
+    calculate_total_delta(env);
 }
 
 void init(Terraform* env) {
@@ -269,22 +275,9 @@ void init(Terraform* env) {
         env->dozers[i].quadrant_progress = 0.0f;
         env->dozers[i].highest_quadrant_progress = 0.0f;
     }
-    clock_gettime(CLOCK_REALTIME, &ts);
-    unsigned int base_seed = (unsigned int)(ts.tv_nsec ^ ts.tv_sec ^ getpid());
-    unsigned int seed1 = base_seed;
-    unsigned int seed2 = base_seed + 99991;
-    srand(seed1);
-    int offset_x1 = rand() % 10000;
-    int offset_y1 = rand() % 10000;
-    srand(seed2);
-    int offset_x2 = rand() % 10000;
-    int offset_y2 = rand() % 10000;
-    perlin_noise(env->orig_map, env->size, env->size, 1.0/(env->size / 4.0), 8, offset_x1, offset_y1, MAX_DIRT_HEIGHT+20);
-    // perlin_noise(env->target_map, env->size, env->size, 1.0/(env->size / 4.0), 8, offset_x2, offset_y2, MAX_DIRT_HEIGHT+55);
     env->returns = calloc(env->num_agents, sizeof(float));
-    calculate_total_delta(env);
+    make_map(env);
     env->stuck_count = calloc(env->num_agents, sizeof(int));
-    env->tick = rand() % 512;
     env->quadrants_solved = 0.0f;
 }
 
@@ -390,7 +383,7 @@ void c_reset(Terraform* env) {
     memcpy(env->quadrant_volume_deltas, env->volume_deltas, env->num_quadrants*sizeof(float));
     memset(env->complete_quadrants, 0, env->num_quadrants*sizeof(int));
 
-    int num_quadrants_to_precomplete = rand() % 5 + 25; // e.g. 30 to 34
+    int num_quadrants_to_precomplete = rand_r(&env->rng) % 5 + 25; // e.g. 30 to 34
     
     // Create array of available quadrants
     int available[env->num_quadrants];
@@ -455,8 +448,8 @@ void c_reset(Terraform* env) {
         temp.load_indices = env->dozers[i].load_indices;
         env->dozers[i] = temp;
         do {
-            env->dozers[i].x = rand() % env->size;
-            env->dozers[i].y = rand() % env->size;
+            env->dozers[i].x = rand_r(&env->rng) % env->size;
+            env->dozers[i].y = rand_r(&env->rng) % env->size;
         } while (env->map[map_idx(env, env->dozers[i].x, env->dozers[i].y)] != 0.0f);
         for (int j = 0; j < (2*SCOOP_SIZE + 1)*(2*SCOOP_SIZE + 1); j++) {
             env->dozers[i].load_indices[j] = -1;
@@ -563,25 +556,6 @@ float scoop_dirt(Terraform* env, float x, float y, int bucket_atn, int agent_idx
 void c_step(Terraform* env) {
     env->tick += 1;
     memset(env->rewards, 0, env->num_agents*sizeof(float));
-    if ((env->reset_frequency && env->tick % env->reset_frequency == 0) || env->current_total_delta < 0.01f) {
-        memset(env->current_total_delta < 0.01f ? env->terminals : env->truncations, 1, env->num_agents);
-        if(env->current_total_delta < 0.01f) {
-            for (int i = 0; i < env->num_agents; i++) {
-                env->rewards[i] = 1.0f;
-                env->returns[i] = 1.0f;
-                env->agent_logs[i].episode_return += 1.0f;
-            }
-        }
-        for (int i = 0; i < env->num_agents; i++) {
-            env->agent_logs[i].episode_length = env->tick;
-            env->agent_logs[i].score = env->delta_progress;
-            env->agent_logs[i].perf = env->delta_progress;
-            add_log(env, &env->agent_logs[i]);
-        }
-        c_reset(env);
-        return;
-    }
-
     memset(env->terminals, 0, env->num_agents*sizeof(unsigned char));
     memset(env->truncations, 0, env->num_agents*sizeof(unsigned char));
     int (*actions)[3] = (int(*)[3])env->actions; 
@@ -682,8 +656,8 @@ void c_step(Terraform* env) {
         // Teleportitis
         if (env->tick % 512 == 0) {
              do {
-                 env->dozers[i].x = rand() % env->size;
-                 env->dozers[i].y = rand() % env->size;
+                 env->dozers[i].x = rand_r(&env->rng) % env->size;
+                 env->dozers[i].y = rand_r(&env->rng) % env->size;
                  env->stuck_count[i] = 0;
              } while (env->map[map_idx(env, env->dozers[i].x, env->dozers[i].y)] != 0.0f);
         }
@@ -705,6 +679,23 @@ void c_step(Terraform* env) {
     //printf("observations\n");
     compute_all_observations(env);
     //int action = env->actions[0];
+    bool solved = env->current_total_delta < 0.01f;
+    if (solved || (env->max_episode_steps && env->tick >= env->max_episode_steps)) {
+        memset(solved ? env->terminals : env->truncations, 1, env->num_agents);
+        for (int i = 0; i < env->num_agents; i++) {
+            if (solved) {
+                env->agent_logs[i].episode_return += 1.0f - env->rewards[i];
+                env->rewards[i] = 1.0f;
+            }
+            env->agent_logs[i].score = env->delta_progress;
+            env->agent_logs[i].perf = env->delta_progress;
+            add_log(env, &env->agent_logs[i]);
+        }
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, env->num_agents*319*sizeof(float));
+        }
+        c_reset(env);
+    }
 }
 
 void c_close(Terraform* env) {

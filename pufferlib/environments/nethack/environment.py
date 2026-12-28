@@ -328,6 +328,7 @@ class NLE(gym.Env):
             wizard=wizard,
             spawn_monsters=spawn_monsters,
             scoreprefix=scoreprefix,
+            fix_moon_phase=True,
         )
         self._close_nethack = weakref.finalize(self, self.nethack.close)
 
@@ -387,7 +388,6 @@ class NLE(gym.Env):
         old_score = self.last_observation[self._blstats_index][nethack.NLE_BL_SCORE]
 
         observation, done = self.nethack.step(self.actions[action])
-        truncated = self._check_abort(observation)
 
         # is_game_over = observation[self._program_state_index][0] == 1
         # if is_game_over or not self._allow_all_modes:
@@ -405,16 +405,11 @@ class NLE(gym.Env):
             self._reward_fn(old_score, action, observation, end_status)
         )
 
-        if end_status and not done:
-            # Try to end the game nicely.
-            self._quit_game(observation, done)
-            done = True
-
         return (
             self._get_observation(observation),
             reward,
             done,
-            truncated,
+            end_status and not done,
             self._info,
         )
 
@@ -618,36 +613,10 @@ class NLE(gym.Env):
             print(steps, "steps to get out of menus and windows.")
         return observation, done
 
-    def _quit_game(self, observation, done):
-        """Smoothly quit a game."""
-        # Get out of menus and windows.
-        # observation, done = self._perform_known_steps(
-        #     observation, done, exceptions=False
-        # )
-
-        if done:
-            return
-
-        # Quit the game.
-        actions = [0x80 | ord("q"), ord("y")]  # M-q y
-        for a in actions:
-            observation, done = self.nethack.step(a)
-
-        # Answer final questions.
-        # observation, done = self._perform_known_steps(
-        #     observation, done, exceptions=False
-        # )
-
-        if not done:
-            # Somehow, the above logic failed us.
-            warnings.warn(
-                "Warning: smooth quitting of game failed, aborting.", stacklevel=2
-            )
-
 def env_creator(name='nethack'):
     return functools.partial(make, name)
 
-def make(name, buf=None, seed=0):
+def make(name, max_episode_steps=5000, buf=None, seed=0):
     '''NetHack binding creation function'''
     if name == 'nethack':
         name = 'NetHackScore-v0'
@@ -655,16 +624,17 @@ def make(name, buf=None, seed=0):
     nle = pufferlib.environments.try_import('nle')
     from nle.env.tasks import NetHackScore
     #env = NetHackScore(observation_keys=['blstats', 'chars'])
-    env = NLE(observation_keys=['blstats', 'chars'])
+    env = NLE(observation_keys=['blstats', 'chars'], max_episode_steps=max_episode_steps)
     #env = RenderCharImagesWithNumpyWrapper(env)
     #env = shimmy.GymV21CompatibilityV0(env=env)
-    env = NethackWrapper(env)
+    env = NethackWrapper(env, seed)
     env = pufferlib.EpisodeStats(env)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
 
 class NethackWrapper:
-    def __init__(self, env):
+    def __init__(self, env, seed):
         self.env = env
+        self.rng = np.random.default_rng(seed)
         self.observation_space = self.env.observation_space
         self.action_space = self.env.action_space
         self.close = self.env.close
@@ -672,7 +642,11 @@ class NethackWrapper:
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
-        obs, info = self.env.reset(seed=seed)
+        if seed is not None:
+            self.rng = np.random.default_rng(seed)
+        core, disp = self.rng.integers(2**31, size=2).tolist()
+        self.env.seed(core, disp, reseed=False)
+        obs, info = self.env.reset()
         self.obs = obs
         return obs, info
 

@@ -5,23 +5,23 @@ import functools
 import pufferlib
 import pufferlib.emulation
 import pufferlib.environments
-import pufferlib.wrappers
-import pufferlib.postprocess
 
 
 def env_creator(name='nmmo'):
     return functools.partial(make, name)
 
-def make(name, *args, buf=None, **kwargs):
+def make(name, buf=None, max_episode_steps=1024, **kwargs):
     '''Neural MMO creation function'''
     nmmo = pufferlib.environments.try_import('nmmo')
-    env = nmmo.Env(*args, **kwargs)
+    config = nmmo.config.Default()
+    config.set('HORIZON', max_episode_steps)
+    config.set('MAP_FORCE_GENERATION', False)
+    env = nmmo.Env(config, **kwargs)
     env = NMMOWrapper(env)
-    env = pufferlib.postprocess.MultiagentEpisodeStats(env)
-    env = pufferlib.postprocess.MeanOverAgents(env)
+    env = pufferlib.MultiagentEpisodeStats(env)
     return pufferlib.emulation.PettingZooPufferEnv(env=env, buf=buf)
 
-class NMMOWrapper(pufferlib.postprocess.PettingZooWrapper):
+class NMMOWrapper(pufferlib.PettingZooWrapper):
     '''Remove task spam'''
     @property
     def render_mode(self):

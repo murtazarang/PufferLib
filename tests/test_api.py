@@ -3,7 +3,7 @@ from pdb import set_trace as T
 import pufferlib
 import pufferlib.emulation
 import pufferlib.vector
-from pufferlib.exceptions import APIUsageError, InvalidAgentError
+from pufferlib import APIUsageError, InvalidAgentError
 from pufferlib.environments import test
 
 def print_if(e, print_errors):
@@ -83,10 +83,10 @@ def test_pettingzoo_api_usage(print_errors=False):
     obs, rewards, terminals, truncateds, infos = env.step(actions)
 
 def test_vectorization_api(print_errors=False):
-    gymnasium_creator = lambda: pufferlib.emulation.GymnasiumPufferEnv(
-        env_creator=test.GymnasiumTestEnv)
-    pettingzoo_creator = lambda: pufferlib.emulation.PettingZooPufferEnv(
-        env_creator=test.PettingZooTestEnv)
+    gymnasium_creator = lambda buf=None, seed=0: pufferlib.emulation.GymnasiumPufferEnv(
+        env_creator=test.GymnasiumTestEnv, buf=buf, seed=seed)
+    pettingzoo_creator = lambda buf=None, seed=0: pufferlib.emulation.PettingZooPufferEnv(
+        env_creator=test.PettingZooTestEnv, buf=buf, seed=seed)
 
     for backend in [
         pufferlib.vector.Serial,

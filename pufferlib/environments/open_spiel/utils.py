@@ -20,7 +20,8 @@ def init(self,
         max_simulations=max_simulations,
         state=None,
         agents=[],
-        has_reset=False,
+        num_actions=env.num_distinct_actions(),
+        rng=np.random.RandomState(),
     )
 
 def observation_space(state):
@@ -34,14 +35,13 @@ def observation_space(state):
         'action_mask': gymnasium.spaces.Box(
             low=0,
             high=1,
-            shape=(action_space(state).n,),
+            shape=(state.num_actions,),
             dtype=np.int8
         )
     })
 
 def action_space(state):
-    return gymnasium.spaces.Discrete(
-        state.env.num_distinct_actions())
+    return gymnasium.spaces.Discrete(state.num_actions)
 
 def render(state, mode=None) -> None:
     if mode == "human":
@@ -50,49 +50,29 @@ def render(state, mode=None) -> None:
 def close(state):
     pass
 
+def new_game(state):
+    state.state = state.env.new_initial_state()
+    solve_chance_nodes(state)
+
 def act(state, action):
-    solve_chance_nodes(state)
     state.state.apply_action(action)
-
-def get_obs_and_infos(state):
-    # Before calculating an observation, there could be chance nodes
-    # (that may have an effect on the actual observations).
-    # E.g. After reset, figure out initial (random) positions of the
-    # agents.
     solve_chance_nodes(state)
 
-    if state.state.is_terminal():
-        return (
-            state.last_obs, 
-            {player: {} for player in range(state.env.num_players())},
-        )
-
-    # Sequential game:
-    curr_player = state.state.current_player()
-    mask = state.state.legal_actions(curr_player)
-    np_mask = np.zeros(action_space(state).n)
-    np_mask[mask] = 1
-
-    state.last_obs = {player: {
-        'obs': np.reshape(state.state.observation_tensor(),
-            [-1]).astype(np.float32),
-        'action_mask': np_mask.astype(np.int8),
-    } for player in range(state.env.num_players())}
-
-    state.last_info = {curr_player: {}}
-
-    return (
-        {curr_player: state.last_obs[curr_player]},
-        state.last_info,
-    )
+def get_obs(state, player):
+    mask = np.zeros(state.num_actions, dtype=np.int8)
+    mask[state.state.legal_actions(player)] = 1
+    return {
+        'obs': np.array(state.state.observation_tensor(player), dtype=np.float32),
+        'action_mask': mask,
+    }
 
 def solve_chance_nodes(state):
-    # Before applying action(s), there could be chance nodes.
+    # After applying action(s), there could be chance nodes.
     # E.g. if env has to figure out, which agent's action should get
     # resolved first in a simultaneous node.
     # Chance node(s): Sample a (non-player) action and apply.
     while state.state.is_chance_node():
         assert state.state.current_player() == -1
         actions, probs = zip(*state.state.chance_outcomes())
-        action = np.random.choice(actions, p=probs)
+        action = state.rng.choice(actions, p=probs)
         state.state.apply_action(action)

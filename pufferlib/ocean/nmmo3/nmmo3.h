@@ -174,17 +174,17 @@ void range(int* array, int n) {
     }
 }
 
-void shuffle(int* array, int n) {
+void shuffle(int* array, int n, unsigned int* rng) {
     for (int i = 0; i < n; i++) {
-        int j = rand() % n;
+        int j = rand_r(rng) % n;
         int temp = array[i];
         array[i] = array[j];
         array[j] = temp;
     }
 }
 
-double sample_exponential(double halving_rate) {
-    double u = (double)rand() / RAND_MAX; // Random number u in [0, 1)
+double sample_exponential(double halving_rate, unsigned int* rng) {
+    double u = (double)rand_r(rng) / RAND_MAX; // Random number u in [0, 1)
     return 1 + halving_rate*(-log(1 - u) / log(2));
 }
 
@@ -275,7 +275,7 @@ void perlin_noise(float* map, int width, int height,
 }
 
 void flood_fill(unsigned char* input, char* output,
-        int width, int height, int n, int max_fill) {
+        int width, int height, int n, int max_fill, unsigned int* rng) {
 
     for (int r = 0; r < height; r++) {
         for (int c = 0; c < width; c++) {
@@ -285,7 +285,7 @@ void flood_fill(unsigned char* input, char* output,
 
     int* pos = calloc(width*height, sizeof(int));
     range((int*)pos, width*height);
-    shuffle((int*)pos, width*height);
+    shuffle((int*)pos, width*height, rng);
 
     short queue[2*max_fill];
     for (int i = 0; i < 2*max_fill; i++) {
@@ -301,7 +301,7 @@ void flood_fill(unsigned char* input, char* output,
             continue;
         }
 
-        int color = rand() % n;
+        int color = rand_r(rng) % n;
         output[adr] = color;
         queue[0] = r;
         queue[1] = c;
@@ -366,7 +366,7 @@ void flood_fill(unsigned char* input, char* output,
 }
 
 void cellular_automata(char* grid,
-        int width, int height, int colors, int max_fill) {
+        int width, int height, int colors, int max_fill, unsigned int* rng) {
 
     int* pos = calloc(2*width*height, sizeof(int));
     int pos_sz = 0;
@@ -389,7 +389,7 @@ void cellular_automata(char* grid,
         for (int i = 0; i < pos_sz; i+=2) {
             int r = pos[i];
             int c = pos[i + 1];
-            int adr = rand() % pos_sz;
+            int adr = rand_r(rng) % pos_sz;
             if (adr % 2 == 1) {
                 adr--;
             }
@@ -450,7 +450,7 @@ void cellular_automata(char* grid,
             }
 
             int idx = 0;
-            int winner = rand() % num_ties;
+            int winner = rand_r(rng) % num_ties;
             for (int j = 0; j < colors; j++) {
                 if (counts[j] == max_count) {
                     if (idx == winner) {
@@ -469,12 +469,12 @@ void cellular_automata(char* grid,
 }
 
 void generate_terrain(char* terrain, unsigned char* rendered,
-        int R, int C, int x_border, int y_border) {
+        int R, int C, int x_border, int y_border, unsigned int* rng) {
     // Perlin noise for the base terrain
     // TODO: Not handling octaves correctly
     float* perlin_map = calloc(R*C, sizeof(float));
-    int offset_x = rand() % 100000;
-    int offset_y = rand() % 100000;
+    int offset_x = rand_r(rng) % 100000;
+    int offset_y = rand_r(rng) % 100000;
     perlin_noise(perlin_map, C, R, 1.0/64.0, 2, offset_x, offset_y);
  
     // Flood fill connected components to determine biomes
@@ -486,10 +486,10 @@ void generate_terrain(char* terrain, unsigned char* rendered,
         }
     }
     char *biomes = calloc(R*C, sizeof(char));
-    flood_fill(ridges, biomes, R, C, 4, 4000);
+    flood_fill(ridges, biomes, R, C, 4, 4000, rng);
 
     // Cellular automata to cover unfilled ridges
-    cellular_automata(biomes, R, C, 4, 4000);
+    cellular_automata(biomes, R, C, 4, 4000, rng);
 
     unsigned char (*rendered_ary)[C][3] = (unsigned char(*)[C][3])rendered;
 
@@ -798,6 +798,7 @@ void allocate_mmo(MMO* env) {
     env->rewards = calloc(env->num_players, sizeof(float));
     env->terminals = calloc(env->num_players, sizeof(float));
     env->truncations = calloc(env->num_players, sizeof(unsigned char));
+    env->masks = calloc(env->num_players, sizeof(unsigned char));
     env->actions = calloc(env->num_players, sizeof(int));
     init(env);
 }
@@ -819,6 +820,7 @@ void free_allocated_mmo(MMO* env) {
     free(env->rewards);
     free(env->terminals);
     free(env->truncations);
+    free(env->masks);
     free(env->returns);
     free(env->reward_struct);
     free(env->players);
@@ -925,8 +927,8 @@ float sell_price(int idx) {
     return 0.5 + 0.1*idx;
 }
 
-void compute_all_obs(MMO* env) {
-    for (int pid = 0; pid < env->num_players; pid++) {
+void compute_obs(MMO* env, int start_pid, int end_pid) {
+    for (int pid = start_pid; pid < end_pid; pid++) {
         Entity* player = get_entity(env, pid);
         int r = player->r;
         int c = player->c;
@@ -943,6 +945,7 @@ void compute_all_obs(MMO* env) {
 
         int comb_lvl = player->comb_lvl;
         int obs_adr = pid*(11*15*10+47+10);
+        memset(&env->observations[obs_adr], 0, 11*15*10+47+10);
         for (int obs_r = start_row; obs_r < end_row; obs_r++) {
             for (int obs_c = start_col; obs_c < end_col; obs_c++) {
                 int map_adr = map_offset(env, obs_r, obs_c);
@@ -1026,7 +1029,7 @@ int safe_tile(MMO* env, int delta) {
     int idx;
     while (!valid) {
         valid = true;
-        idx = rand() % (env->width * env->height);
+        idx = rand_r(&env->rng) % (env->width * env->height);
         char tile = env->terrain[idx];
         if (!is_grass(tile)) {
             valid = false;
@@ -1074,10 +1077,16 @@ void spawn(MMO* env, Entity* entity) {
     entity->anim = ANIM_IDLE;
     entity->dir = ATN_DOWN;
     entity->ui_mode = MODE_PLAY;
+    entity->market_tier = 0;
+    entity->sell_idx = 0;
     entity->gold = 0;
     entity->in_combat = 0;
     entity->equipment_attack = 0;
     entity->equipment_defense = 0;
+
+    if (entity->type == ENTITY_PLAYER) {
+        entity->element = ELEM_NEUTRAL;
+    }
 
     // Try zeroing levels too
     entity->prof_lvl = 1;
@@ -1095,7 +1104,7 @@ void spawn(MMO* env, Entity* entity) {
         entity->is_equipped[idx] = 0;
     }
 
-    entity->goal = (rand() % 2) == 0;
+    entity->goal = (rand_r(&env->rng) % 2) == 0;
     memset(entity->min_comb_prof, 0, sizeof(entity->min_comb_prof));
     entity->min_comb_prof_idx = 0;
 }
@@ -1105,8 +1114,8 @@ void give_starter_gear(MMO* env, int pid, int tier) {
     assert(tier <= env->tiers);
 
     Entity* player = &env->players[pid];
-    int idx = (rand() % 6) + 1;
-    tier = (rand() % tier) + 1;
+    int idx = (rand_r(&env->rng) % 6) + 1;
+    tier = (rand_r(&env->rng) % tier) + 1;
     player->inventory[0] = item_index(idx, tier);
     player->gold += 50;
 }
@@ -1180,7 +1189,7 @@ void pickup_item(MMO* env, int pid) {
 
     // Some items are different on the ground and in inventory
     if (ground_type == I_ORE) {
-        int armor_id = I_HELM + rand() % 3;
+        int armor_id = I_HELM + rand_r(&env->rng) % 3;
         ground_id = item_index(armor_id, ground_tier);
     } else if (ground_type == I_HILT) {
         ground_id = item_index(I_SWORD, ground_tier);
@@ -1270,7 +1279,7 @@ void wander(MMO* env, int pid) {
     }
 
     // Move randomly
-    int direction = rand() % 4;
+    int direction = rand_r(&env->rng) % 4;
     if (direction == ATN_UP) {
         end_r -= 1;
     } else if (direction == ATN_DOWN) {
@@ -1414,7 +1423,7 @@ void attack(MMO* env, int pid, int target_id) {
         Reward* ret = &env->returns[target_id];
         reward->death = env->reward_death;
         ret->death += env->reward_death;
-        env->reward_struct[target_id].death = -1;
+        env->terminals[target_id] = 1;
         add_player_log(env, target_id);
     } else {
         // Add to respawn buffer
@@ -1646,15 +1655,19 @@ void c_reset(MMO* env) {
 
     clear_respawn_buffer(env->resource_respawn_buffer);
     clear_respawn_buffer(env->enemy_respawn_buffer);
+    clear_respawn_buffer(env->drop_respawn_buffer);
+    memset(env->market, 0, (MAX_TIERS+1)*(I_N+1)*sizeof(ItemMarket));
+    memset(env->reward_struct, 0, env->num_players*sizeof(Reward));
+    memset(env->returns, 0, env->num_players*sizeof(Reward));
 
     // TODO: Check width/height args!
     generate_terrain(env->terrain, env->rendered, env->width, env->height,
-        env->x_window, env->y_window);
+        env->x_window, env->y_window, &env->rng);
 
     for (int i = 0; i < env->width*env->height; i++) {
         env->pids[i] = -1;
         env->items[i] = 0;
-        //env->counts[i] = 0;
+        env->counts[i] = 0;
     }
     
     // Pid crops?
@@ -1672,7 +1685,7 @@ void c_reset(MMO* env) {
     // Randomly generate spawn candidates
     int *spawn_cands = calloc(env->width*env->height, sizeof(int));
     range((int*)spawn_cands, env->width*env->height);
-    shuffle((int*)spawn_cands, env->width*env->height);
+    shuffle((int*)spawn_cands, env->width*env->height, &env->rng);
 
     for (int cand_idx = 0; cand_idx < env->width*env->height; cand_idx++) {
         int cand = spawn_cands[cand_idx];
@@ -1727,7 +1740,7 @@ void c_reset(MMO* env) {
         //int tier = 1 + env->tiers*level/env->levels;
         int tier = 0;
         while (tier < 1 || tier > env->tiers) {
-            tier = sample_exponential(1);
+            tier = sample_exponential(1, &env->rng);
         }
 
         if (spawned) {
@@ -1803,9 +1816,9 @@ void c_reset(MMO* env) {
     for (int enemy_count = 0; enemy_count < env->num_enemies; enemy_count++) {
         int level = 0;
         while (level < 1 || level > env->levels) {
-            level = sample_exponential(8);
+            level = sample_exponential(8, &env->rng);
         }
-        if (rand() % 8 == 0) {
+        if (rand_r(&env->rng) % 8 == 0) {
             level = 1;
         }
         //if (distance > 8 && r < env->height/2 && enemy_count < env->num_enemies) {
@@ -1838,7 +1851,7 @@ void c_reset(MMO* env) {
         enemy->comb_lvl = level;
     }
 
-    compute_all_obs(env);
+    compute_obs(env, 0, env->num_players);
 }
 
 void c_step(MMO* env) {
@@ -1891,6 +1904,11 @@ void c_step(MMO* env) {
         int c = entity->c;
         int adr = map_offset(env, r, c);
 
+        if (entity_type == ENTITY_PLAYER) {
+            env->masks[pid] = entity->hp > 0;
+            env->reward_struct[pid] = (Reward){0};
+        }
+
         // Respawn dead entity
         if (entity->hp == 0) {
             if (entity->anim != ANIM_DEATH) {
@@ -1898,7 +1916,6 @@ void c_step(MMO* env) {
             } else if (env->pids[adr] == pid) {
                 env->pids[adr] = -1;
             } else if (entity_type == ENTITY_PLAYER) {
-                env->terminals[pid] = 1;
                 spawn(env, entity);
                 adr = map_offset(env, entity->r, entity->c);
                 env->pids[adr] = pid;
@@ -1910,7 +1927,7 @@ void c_step(MMO* env) {
         // Teleportitis: Randomly teleport players and enemies
         // to a safe tile. This prevents players from clumping
         // and messing up training dynamics
-        double prob = (double)rand() / RAND_MAX;
+        double prob = (double)rand_r(&env->rng) / RAND_MAX;
         if (prob < env->teleportitis_prob) {
             r = entity->r;
             c = entity->c;
@@ -1938,26 +1955,8 @@ void c_step(MMO* env) {
             if (entity->min_comb_prof_idx == 500) {
                 entity->min_comb_prof_idx = 0;
                 if (min_comb_prof <= entity->min_comb_prof[0]) {
-                    add_player_log(env, pid);
-                    env->truncations[pid] = 1;
-
                     // Has not improved in 500 ticks
-                    r = entity->r;
-                    c = entity->c;
-                    adr = map_offset(env, r, c);
-                    env->pids[adr] = -1;
-                    int lvl = entity->comb_lvl;
-                    spawn(env, entity);
-                    r = entity->r;
-                    c = entity->c;
-                    adr = map_offset(env, r, c);
-                    env->pids[adr] = pid;
-                    if (entity->type == ENTITY_PLAYER) {
-                        //give_starter_gear(env, pid, env->tiers);
-                    } else {
-                        entity->comb_lvl = lvl;
-                    }
-                    continue;
+                    env->truncations[pid] = 1;
                 }
             }
         }
@@ -1981,7 +1980,6 @@ void c_step(MMO* env) {
         }
 
         Reward* reward = &env->reward_struct[pid];
-        *reward = (Reward){0};
 
         // Update entity heading
         int action = env->actions[pid];
@@ -2126,7 +2124,6 @@ void c_step(MMO* env) {
             entity->ui_mode = MODE_SELL_SELECT;
         }
     }
-    compute_all_obs(env);
     for (int pid = 0; pid < env->num_players; pid++) {
         Reward* reward = &env->reward_struct[pid];
         env->rewards[pid] = (
@@ -2134,7 +2131,28 @@ void c_step(MMO* env) {
             + reward->prof_lvl + reward->item_atk_lvl + reward->item_def_lvl
             + reward->market_buy + reward->market_sell
         );
+        if (env->terminals[pid]) {
+            env->truncations[pid] = 0;
+        }
+        if (env->final_observations && (env->terminals[pid] || env->truncations[pid])) {
+            int obs_size = 11*15*10+47+10;
+            compute_obs(env, pid, pid + 1);
+            memcpy(&env->final_observations[pid*obs_size], &env->observations[pid*obs_size], obs_size);
+        }
     }
+
+    for (int pid = 0; pid < env->num_players; pid++) {
+        if (env->truncations[pid]) {
+            add_player_log(env, pid);
+            Entity* player = &env->players[pid];
+            env->pids[map_offset(env, player->r, player->c)] = -1;
+            spawn(env, player);
+            env->pids[map_offset(env, player->r, player->c)] = pid;
+            env->reward_struct[pid] = (Reward){0};
+            //give_starter_gear(env, pid, env->tiers);
+        }
+    }
+    compute_obs(env, 0, env->num_players);
 }
 
 #define FRAME_RATE 60

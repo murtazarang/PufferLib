@@ -24,7 +24,6 @@ static inline int max(int a, int b) { return a > b ? a : b; }
 #define ACTION_HARD_DROP 5
 #define ACTION_HOLD 6
 
-#define MAX_TICKS 10000
 #define PERSONAL_BEST 67890
 #define INITIAL_TICKS_PER_FALL 6 // how many ticks before the tetromino naturally falls down of one square
 #define GARBAGE_KICKOFF_TICK 500
@@ -86,6 +85,7 @@ typedef struct Tetris {
 	bool use_deck_obs;
 	int n_noise_obs;
 	int n_init_garbage;
+	int max_episode_steps;
 
 	int *grid;
 	int tick;
@@ -181,7 +181,7 @@ void compute_observations(Tetris *env) {
 		}
 	}
 	int offset = env->n_cols * env->n_rows;
-	env->observations[offset] = env->tick / ((float)MAX_TICKS);
+	env->observations[offset] = env->tick / ((float)env->max_episode_steps);
 	env->observations[offset + 1] = env->tick_fall / ((float)env->ticks_per_fall);
 	env->observations[offset + 2] = env->cur_tetromino_row / ((float)env->n_rows);
 	env->observations[offset + 3] = env->cur_tetromino_col / ((float)env->n_cols);
@@ -211,13 +211,13 @@ void compute_observations(Tetris *env) {
 
 	// Turn off noise bits, one-by-one.
 	if (env->n_noise_obs > 0) {
-		env->observations[offset + rand() % env->n_noise_obs] = 0;
+		env->observations[offset + rand_r(&env->rng) % env->n_noise_obs] = 0;
 	}
 }
 
 void restore_grid(Tetris *env) { memset(env->grid, 0, env->n_rows * env->n_cols * sizeof(int)); }
 
-void refill_and_shuffle(int *array) {
+void refill_and_shuffle(Tetris *env, int *array) {
 	// Hold can change the deck distribution, so need to refill
 	for (int i = 0; i < NUM_TETROMINOES; i++) {
 		array[i] = i;
@@ -225,7 +225,7 @@ void refill_and_shuffle(int *array) {
 
 	// Fisher-Yates shuffle
 	for (int i = NUM_TETROMINOES - 1; i > 0; i--) {
-		int j = rand() % (i + 1);
+		int j = rand_r(&env->rng) % (i + 1);
 		int temp = array[i];
 		array[i] = array[j];
 		array[j] = temp;
@@ -234,8 +234,8 @@ void refill_and_shuffle(int *array) {
 
 void initialize_deck(Tetris *env) {
 	// Implements a 7-bag system. The deck is composed of two bags.
-	refill_and_shuffle(env->tetromino_deck); // First bag
-	refill_and_shuffle(env->tetromino_deck + NUM_TETROMINOES); // Second bag
+	refill_and_shuffle(env, env->tetromino_deck); // First bag
+	refill_and_shuffle(env, env->tetromino_deck + NUM_TETROMINOES); // Second bag
 	env->cur_position_in_deck = 0;
 	env->cur_tetromino = env->tetromino_deck[env->cur_position_in_deck];
 }
@@ -247,10 +247,10 @@ void spawn_new_tetromino(Tetris *env) {
 
 	if (env->cur_position_in_deck == 0) {
 		// Now using the first bag, so shuffle the second bag
-		refill_and_shuffle(env->tetromino_deck + NUM_TETROMINOES);
+		refill_and_shuffle(env, env->tetromino_deck + NUM_TETROMINOES);
 	} else if (env->cur_position_in_deck == NUM_TETROMINOES) {
 		// Now using the second bag, so shuffle the first bag
-		refill_and_shuffle(env->tetromino_deck);
+		refill_and_shuffle(env, env->tetromino_deck);
 	}
 
 	env->cur_tetromino_col = env->n_cols / 2;
@@ -396,7 +396,7 @@ void add_garbage_lines(Tetris *env, int num_lines, int num_holes) {
 	for (int r = env->n_rows - num_lines; r < env->n_rows; r++) {
 		// First, fill the entire row with garbage
 		for (int c = 0; c < env->n_cols; c++) {
-			env->grid[r * env->n_cols + c] = -(rand() % NUM_TETROMINOES + 1);
+			env->grid[r * env->n_cols + c] = -(rand_r(&env->rng) % NUM_TETROMINOES + 1);
 		}
 
 		// Create holes by selecting distinct columns
@@ -406,7 +406,7 @@ void add_garbage_lines(Tetris *env, int num_lines, int num_holes) {
 		}
 		// Shuffle column indices
 		for (int i = env->n_cols - 1; i > 0; i--) {
-			int j = rand() % (i + 1);
+			int j = rand_r(&env->rng) % (i + 1);
 			int temp = cols[i];
 			cols[i] = cols[j];
 			cols[j] = temp;
@@ -596,8 +596,13 @@ void c_step(Tetris *env) {
 		add_garbage_lines(env, 1, num_holes);
 	}
 
-	if (env->terminals[0] == 1 || (env->tick >= MAX_TICKS)) {
+	compute_observations(env);
+
+	if (env->terminals[0] == 1 || (env->tick >= env->max_episode_steps)) {
 		env->truncations[0] = !env->terminals[0];
+		if (env->final_observations) {
+			memcpy(env->final_observations, env->observations, (env->n_cols * env->n_rows + NUM_FLOAT_OBS + NUM_TETROMINOES * (NUM_PREVIEW + 2) + env->n_noise_obs) * sizeof(float));
+		}
 		// TraceLog(LOG_INFO, "Game reset. Score: %d", env->score);
 		// TraceLog(LOG_INFO, "I:%d O:%d T:%d S:%d Z:%d J:%d L:%d",
 		// 	env->tetromino_counts[1], env->tetromino_counts[0], env->tetromino_counts[4],
@@ -606,8 +611,6 @@ void c_step(Tetris *env) {
 		add_log(env);
 		c_reset(env);
 	}
-
-	compute_observations(env);
 }
 
 Client *make_client(Tetris *env) {

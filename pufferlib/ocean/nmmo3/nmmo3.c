@@ -180,6 +180,7 @@ void demo(int num_players) {
         .item_respawn_ticks = 100,
         .x_window = 7,
         .y_window = 5,
+        .rng = time(NULL),
     };
     allocate_mmo(&env);
 
@@ -234,6 +235,7 @@ void test_mmonet_performance(int num_players, int timeout) {
         .item_respawn_ticks = 200,
         .x_window = 7,
         .y_window = 5,
+        .rng = 42,
     };
     allocate_mmo(&env);
     c_reset(&env);
@@ -323,15 +325,16 @@ void test_perlin_noise(int width, int height,
 }
 
 void test_flood_fill(int width, int height, int colors) {
+    unsigned int rng = 42;
     unsigned char unfilled[width][height];
     memset(unfilled, 0, width*height);
 
     // Draw some squares
     for (int i = 0; i < 32; i++) {
-        int w = rand() % width/4;
-        int h = rand() % height/4;
-        int start_r = rand() % (3*height/4);
-        int start_c = rand() % (3*width/4);
+        int w = rand_r(&rng) % width/4;
+        int h = rand_r(&rng) % height/4;
+        int start_r = rand_r(&rng) % (3*height/4);
+        int start_c = rand_r(&rng) % (3*width/4);
         int end_r = start_r + h;
         int end_c = start_c + w;
         for (int r = start_r; r < end_r; r++) {
@@ -346,7 +349,7 @@ void test_flood_fill(int width, int height, int colors) {
 
     char filled[width*height];
     flood_fill((unsigned char*)unfilled, (char*)filled,
-        width, height, colors, width*height);
+        width, height, colors, width*height, &rng);
 
     // Cast and colorize
     unsigned char output[width*height];
@@ -365,6 +368,7 @@ void test_flood_fill(int width, int height, int colors) {
 }
 
 void test_cellular_automata(int width, int height, int colors, int max_fill) {
+    unsigned int rng = 42;
     char grid[width][height];
     for (int r = 0; r < height; r++) {
         for (int c = 0; c < width; c++) {
@@ -374,13 +378,13 @@ void test_cellular_automata(int width, int height, int colors, int max_fill) {
 
     // Fill some squares
     for (int i = 0; i < 32; i++) {
-        int w = rand() % width/4;
-        int h = rand() % height/4;
-        int start_r = rand() % (3*height/4);
-        int start_c = rand() % (3*width/4);
+        int w = rand_r(&rng) % width/4;
+        int h = rand_r(&rng) % height/4;
+        int start_r = rand_r(&rng) % (3*height/4);
+        int start_c = rand_r(&rng) % (3*width/4);
         int end_r = start_r + h;
         int end_c = start_c + w;
-        int color = rand() % colors;
+        int color = rand_r(&rng) % colors;
         for (int r = start_r; r < end_r; r++) {
             for (int c = start_c; c < end_c; c++) {
                 grid[r][c] = color;
@@ -388,7 +392,7 @@ void test_cellular_automata(int width, int height, int colors, int max_fill) {
         }
     }
 
-    cellular_automata((char*)grid, width, height, colors, max_fill);
+    cellular_automata((char*)grid, width, height, colors, max_fill, &rng);
 
     // Colorize
     unsigned char output[width*height];
@@ -409,7 +413,8 @@ void test_cellular_automata(int width, int height, int colors, int max_fill) {
 void test_generate_terrain(int width, int height, int x_border, int y_border) {
     char terrain[width][height];
     unsigned char rendered[width][height][3];
-    generate_terrain((char*)terrain, (unsigned char*)rendered, width, height, x_border, y_border);
+    unsigned int rng = 42;
+    generate_terrain((char*)terrain, (unsigned char*)rendered, width, height, x_border, y_border, &rng);
 
 
     // Colorize
@@ -446,6 +451,7 @@ void test_performance(int num_players, int timeout) {
         .item_respawn_ticks = 200,
         .x_window = 7,
         .y_window = 5,
+        .rng = 42,
     };
     allocate_mmo(&env);
     c_reset(&env);

@@ -5,6 +5,7 @@
  */
 
 #include "raylib.h"
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,8 +60,8 @@ typedef struct {
   int radius;
 } ConvertCircle;
 
-static inline float random_float(float low, float high) {
-  return low + (high - low) * ((float)rand() / (float)RAND_MAX);
+static inline float random_float(ConvertCircle *env, float low, float high) {
+  return low + (high - low) * ((float)rand_r(&env->rng) / (float)RAND_MAX);
 }
 
 void init(ConvertCircle *env) {
@@ -78,7 +79,7 @@ void compute_observations(ConvertCircle *env) {
     Agent *agent = &env->agents[a];
     float dists[env->num_resources];
     for (int i = 0; i < env->num_resources; i++) {
-      dists[i] = 999999;
+      dists[i] = FLT_MAX;
     }
     for (int f = 0; f < env->num_factories; f++) {
       Factory *factory = &env->factories[f];
@@ -105,9 +106,11 @@ void compute_observations(ConvertCircle *env) {
 
 void c_reset(ConvertCircle *env) {
   for (int i = 0; i < env->num_agents; i++) {
-    env->agents[i].x = env->width / 2.0f + random_float(-10.0f, 10.0f);
-    env->agents[i].y = env->height / 2.0f + random_float(-10.0f, 10.0f);
-    env->agents[i].item = rand() % env->num_resources;
+    env->agents[i].x = env->width / 2.0f + random_float(env, -10.0f, 10.0f);
+    env->agents[i].y = env->height / 2.0f + random_float(env, -10.0f, 10.0f);
+    env->agents[i].heading = 0;
+    env->agents[i].speed = 0;
+    env->agents[i].item = rand_r(&env->rng) % env->num_resources;
     env->agents[i].episode_length = 0;
   }
   float angle;
@@ -116,12 +119,12 @@ void c_reset(ConvertCircle *env) {
     if (env->equidistant) {
       angle = i * delta_angle;
     } else {
-      angle = random_float(0, 2.0f * PI);
+      angle = random_float(env, 0, 2.0f * PI);
     }
     env->factories[i].x = env->width / 2.0f + env->radius * cosf(angle);
     env->factories[i].y = env->height / 2.0f + env->radius * sinf(angle);
     env->factories[i].item = i % env->num_resources;
-    env->factories[i].heading = (rand() % 360) * PI / 180.0f;
+    env->factories[i].heading = (rand_r(&env->rng) % 360) * PI / 180.0f;
   }
   compute_observations(env);
 }
@@ -154,9 +157,9 @@ void c_step(ConvertCircle *env) {
     agent->y += agent->speed * sinf(agent->heading);
     agent->y = clip(agent->y, 16, env->height - 16);
 
-    if (rand() % env->num_agents == 0) {
-      env->agents[i].x = env->width / 2.0f + random_float(-10.0f, 10.0f);
-      env->agents[i].y = env->height / 2.0f + random_float(-10.0f, 10.0f);
+    if (rand_r(&env->rng) % env->num_agents == 0) {
+      env->agents[i].x = env->width / 2.0f + random_float(env, -10.0f, 10.0f);
+      env->agents[i].y = env->height / 2.0f + random_float(env, -10.0f, 10.0f);
     }
 
     for (int f = 0; f < env->num_factories; f++) {
@@ -171,6 +174,7 @@ void c_step(ConvertCircle *env) {
         agent->item = (agent->item + 1) % env->num_resources;
         env->log.perf += 1.0f;
         env->log.score += 1.0f;
+        env->log.episode_return += 1.0f - env->rewards[i];
         env->log.episode_length += agent->episode_length;
         env->log.n++;
         env->rewards[i] = 1.0f;
@@ -187,7 +191,7 @@ void c_step(ConvertCircle *env) {
     float factory_y = clip(factory->y, 16, env->height - 16);
 
     if (factory_x != factory->x || factory_y != factory->y) {
-      factory->heading = (rand() % 360) * PI / 180.0f;
+      factory->heading = (rand_r(&env->rng) % 360) * PI / 180.0f;
       factory->x = factory_x;
       factory->y = factory_y;
     }

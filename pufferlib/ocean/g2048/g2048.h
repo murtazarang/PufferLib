@@ -138,7 +138,7 @@ void c_close(Game* game);
 
 void init(Game* game) {
     game->lifetime_max_tile = 0;
-    game->is_endgame_env = (rand() / (float)RAND_MAX) < game->endgame_env_prob;
+    game->is_endgame_env = (rand_r(&game->rng) / (float)RAND_MAX) < game->endgame_env_prob;
 }
 
 void update_observations(Game* game) {
@@ -200,15 +200,15 @@ void add_log(Game* game) {
     game->log.n += 1;
 }
 
-static inline unsigned char get_new_tile(void) {
+static inline unsigned char get_new_tile(Game* game) {
     // 10% chance of 2, 90% chance of 1
-    return (rand() % 10 == 0) ? 2 : 1;
+    return (rand_r(&game->rng) % 10 == 0) ? 2 : 1;
 }
 
 static inline void place_tile_at_random_cell(Game* game, unsigned char tile) {
     if (game->empty_count == 0) return;
 
-    int target = rand() % game->empty_count;
+    int target = rand_r(&game->rng) % game->empty_count;
     int pos = 0;
     for (int i = 0; i < SIZE; i++) {
         for (int j = 0; j < SIZE; j++) {
@@ -228,7 +228,7 @@ void set_scaffolding_curriculum(Game* game) {
     game->stop_at_65536 = true;
 
     if (game->lifetime_max_tile < 14) {
-        int curriculum = rand() % 5;
+        int curriculum = rand_r(&game->rng) % 5;
 
         // Spawn one high tiles from 8192, 16384, 32768, 65536
         unsigned char high_tile = max(12 + curriculum, game->lifetime_max_tile);
@@ -236,7 +236,7 @@ void set_scaffolding_curriculum(Game* game) {
         if (high_tile >= 16) game->stop_at_65536 = false;
 
     } else {
-        int curriculum = rand() % 8;
+        int curriculum = rand_r(&game->rng) % 8;
 
         if (curriculum < 2) { // curriculum 0, 1
             place_tile_at_random_cell(game, 14 + curriculum); // Spawn one of 16384 or 32768
@@ -272,7 +272,7 @@ void set_scaffolding_curriculum(Game* game) {
 
 void set_endgame_curriculum(Game* game) {
     game->stop_at_65536 = true;
-    int curriculum = rand() % 4;
+    int curriculum = rand_r(&game->rng) % 4;
 
     // Place the tiles in the second-third rows, so that they can be moved up in the first move
     unsigned char tiles[] = {15, 14, 13, 12};
@@ -312,14 +312,14 @@ void c_reset(Game* game) {
     } else {
         // Higher tiles are spawned in scaffolding episodes
         // Having high tiles saves moves to get there, allowing agents to experience it faster
-        game->is_scaffolding_episode = (rand() / (float)RAND_MAX) < game->scaffolding_ratio;
+        game->is_scaffolding_episode = (rand_r(&game->rng) / (float)RAND_MAX) < game->scaffolding_ratio;
         if (game->is_scaffolding_episode) {
             set_scaffolding_curriculum(game);
 
         } else {
             // Add two random tiles at the start
             for (int i = 0; i < 2; i++) {
-                place_tile_at_random_cell(game, get_new_tile());
+                place_tile_at_random_cell(game, get_new_tile(game));
             }
         }
     }
@@ -566,7 +566,7 @@ void c_step(Game* game) {
 
     if (did_move) {
         game->moves_made++;
-        place_tile_at_random_cell(game, get_new_tile());
+        place_tile_at_random_cell(game, get_new_tile(game));
         game->score += score_add;
 
         // Add heuristic rewards/penalties and update grid stats
@@ -605,6 +605,9 @@ void c_step(Game* game) {
     game->episode_reward += reward;
 
     if (game->terminals[0] || game->truncations[0]) {
+        if (game->final_observations) {
+            memcpy(game->final_observations, game->observations, (SIZE*SIZE*NUM_FEATURES + 1)*sizeof(unsigned char));
+        }
         add_log(game);
         c_reset(game);
     }
@@ -619,7 +622,7 @@ void step_without_reset(Game* game) {
 
     if (did_move) {
         game->moves_made++;
-        place_tile_at_random_cell(game, get_new_tile());
+        place_tile_at_random_cell(game, get_new_tile(game));
         game->score += score_add;
         update_stats_and_get_heuristic_rewards(game); // The reward is ignored.
         update_observations(game); // Observations only change if the grid changes

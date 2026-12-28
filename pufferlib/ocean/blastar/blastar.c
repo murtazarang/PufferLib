@@ -32,11 +32,10 @@ int demo() {
     LinearLSTM* net = make_linearlstm(weights, 1, OBSERVATIONS_SIZE, logit_sizes, 1);
     Blastar env = {
         .num_obs = OBSERVATIONS_SIZE,
+        .rng = 12345,
     };
     allocate(&env, env.num_obs);
     Client* client = make_client(&env);
-    unsigned int seed = 12345;
-    srand(seed);
     c_reset(&env);
     int running = 1;
     while (running) {
@@ -61,10 +60,9 @@ int demo() {
 void perftest(float test_time) {
     Blastar env = {
         .num_obs = OBSERVATIONS_SIZE,
+        .rng = 12345,
     };
     allocate(&env, env.num_obs);
-    unsigned int seed = 12345;
-    srand(seed);
     c_reset(&env);
     int start = time(NULL);
     int steps = 0;

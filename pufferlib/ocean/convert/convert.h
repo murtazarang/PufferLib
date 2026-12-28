@@ -6,6 +6,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <float.h>
 #include <math.h>
 #include "raylib.h"
 
@@ -72,7 +73,7 @@ void compute_observations(Convert* env) {
         Agent* agent = &env->agents[a];
         float dists[env->num_resources];
         for (int i=0; i<env->num_resources; i++) {
-            dists[i] = 999999;
+            dists[i] = FLT_MAX;
         }
         for (int f=0; f<env->num_factories; f++) {
             Factory* factory = &env->factories[f];
@@ -99,16 +100,18 @@ void compute_observations(Convert* env) {
 
 void c_reset(Convert* env) {
     for (int i=0; i<env->num_agents; i++) {
-        env->agents[i].x = 16 + rand()%(env->width-16);
-        env->agents[i].y = 16 + rand()%(env->height-16);
-        env->agents[i].item = rand() % env->num_resources;
+        env->agents[i].x = 16 + rand_r(&env->rng)%(env->width-16);
+        env->agents[i].y = 16 + rand_r(&env->rng)%(env->height-16);
+        env->agents[i].heading = 0;
+        env->agents[i].speed = 0;
+        env->agents[i].item = rand_r(&env->rng) % env->num_resources;
         env->agents[i].episode_length = 0;
     }
     for (int i=0; i<env->num_factories; i++) {
-        env->factories[i].x = 16 + rand()%(env->width-16);
-        env->factories[i].y = 16 + rand()%(env->height-16);
+        env->factories[i].x = 16 + rand_r(&env->rng)%(env->width-16);
+        env->factories[i].y = 16 + rand_r(&env->rng)%(env->height-16);
         env->factories[i].item = i % env->num_resources;
-        env->factories[i].heading = (rand() % 360)*PI/180.0f;
+        env->factories[i].heading = (rand_r(&env->rng) % 360)*PI/180.0f;
     }
     compute_observations(env);
 }
@@ -141,9 +144,9 @@ void c_step(Convert* env) {
         agent->y += agent->speed*sinf(agent->heading);
         agent->y = clip(agent->y, 16, env->height-16);
 
-        if (rand() % env->num_agents == 0) {
-            env->agents[i].x = rand() % env->width;
-            env->agents[i].y = rand() % env->height;
+        if (rand_r(&env->rng) % env->num_agents == 0) {
+            env->agents[i].x = rand_r(&env->rng) % env->width;
+            env->agents[i].y = rand_r(&env->rng) % env->height;
         }
 
         for (int f=0; f<env->num_factories; f++) {
@@ -158,6 +161,7 @@ void c_step(Convert* env) {
                 agent->item = (agent->item + 1) % env->num_resources;
                 env->log.perf += 1.0f;
                 env->log.score += 1.0f;
+                env->log.episode_return += 1.0f - env->rewards[i];
                 env->log.episode_length += agent->episode_length;
                 env->log.n++;
                 env->rewards[i] = 1.0f;
@@ -174,7 +178,7 @@ void c_step(Convert* env) {
         float factory_y = clip(factory->y, 16, env->height-16);
 
         if (factory_x != factory->x || factory_y != factory->y) {
-            factory->heading = (rand() % 360)*PI/180.0f;
+            factory->heading = (rand_r(&env->rng) % 360)*PI/180.0f;
             factory->x = factory_x;
             factory->y = factory_y;
         }

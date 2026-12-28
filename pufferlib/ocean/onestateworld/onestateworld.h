@@ -2,31 +2,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
-#include <time.h>
 #include "raylib.h"
-
-// Marsaglia polar method from https://en.wikipedia.org/wiki/Marsaglia_polar_method
-double gaussian_sample(double mean, double variance) {
-    static int hasSpare = 0;
-    static double spare;
-    
-    if (hasSpare) {
-        hasSpare = 0;
-        return mean + sqrt(variance) * spare;
-    }
-
-    hasSpare = 1;
-    double u, v, s;
-    do {
-        u = (rand() / ((double) RAND_MAX)) * 2.0 - 1.0;
-        v = (rand() / ((double) RAND_MAX)) * 2.0 - 1.0;
-        s = u * u + v * v;
-    } while (s >= 1 || s == 0);
-
-    s = sqrt(-2.0 * log(s) / s);
-    spare = v * s;
-    return mean + sqrt(variance) * (u * s);
-}
 
 const unsigned char LEFT = 0;
 const unsigned char RIGHT = 1;
@@ -52,7 +28,11 @@ typedef struct {
     unsigned char* masks;
     unsigned char* final_observations;
     unsigned int rng;
+    int hasSpare;
+    double spare;
     int tick;
+    float episode_return;
+    int max_episode_steps;
 
     float var_right;
     float mean_right;
@@ -61,6 +41,26 @@ typedef struct {
     Texture2D puffer; 
 
 } World;
+
+// Marsaglia polar method from https://en.wikipedia.org/wiki/Marsaglia_polar_method
+double gaussian_sample(World* env, double mean, double variance) {
+    if (env->hasSpare) {
+        env->hasSpare = 0;
+        return mean + sqrt(variance) * env->spare;
+    }
+
+    env->hasSpare = 1;
+    double u, v, s;
+    do {
+        u = (rand_r(&env->rng) / ((double) RAND_MAX)) * 2.0 - 1.0;
+        v = (rand_r(&env->rng) / ((double) RAND_MAX)) * 2.0 - 1.0;
+        s = u * u + v * v;
+    } while (s >= 1 || s == 0);
+
+    s = sqrt(-2.0 * log(s) / s);
+    env->spare = v * s;
+    return mean + sqrt(variance) * (u * s);
+}
 
 World* allocate_World(World *env) {
     env->observations = calloc(1, sizeof(unsigned char));
@@ -81,10 +81,10 @@ void free_allocated(World* env) {
 }
 
 void add_log(World* env) {
-    env->log.perf += env->rewards[0];
-    env->log.score += env->rewards[0];
+    env->log.perf += env->episode_return / env->tick;
+    env->log.score += env->episode_return;
     env->log.episode_length += env->tick;
-    env->log.episode_return += env->rewards[0];
+    env->log.episode_return += env->episode_return;
     env->log.n++;
 }
 
@@ -92,7 +92,7 @@ void add_log(World* env) {
 void c_reset(World* env) {
     env->observations[0] = 0;
     env->tick = 0;
-    srand(time(NULL)); 
+    env->episode_return = 0;
 }
 
 // Required function
@@ -108,14 +108,18 @@ void c_step(World* env) {
 
     // Tanh here because of pufferlib clamping 
     if (action == LEFT) {
-        env->rewards[0] = tanh(gaussian_sample(env->mean_left, 0));
+        env->rewards[0] = tanh(gaussian_sample(env, env->mean_left, 0));
     } else {
-        env->rewards[0] = tanh(gaussian_sample(env->mean_right, env->var_right));
+        env->rewards[0] = tanh(gaussian_sample(env, env->mean_right, env->var_right));
     }
+    env->episode_return += env->rewards[0];
 
-    if (env->tick >= 1000) {
+    if (env->tick >= env->max_episode_steps) {
         env->truncations[0] = 1;
         add_log(env);
+        if (env->final_observations) {
+            env->final_observations[0] = env->observations[0];
+        }
         c_reset(env);
     }
 }

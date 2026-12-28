@@ -31,6 +31,8 @@ void demo() {
         .use_deck_obs = true,
         .n_noise_obs = 0,
         .n_init_garbage = 0,
+        .max_episode_steps = 10000,
+        .rng = 1,
     };
     allocate(&env);
     env.client = make_client(&env);

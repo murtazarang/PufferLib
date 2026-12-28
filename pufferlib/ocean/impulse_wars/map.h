@@ -364,70 +364,7 @@ mapEntry *maps[] = {
     &siegeMap,
 };
 
-void resetMap(iwEnv *e) {
-    // if sudden death walls were placed, remove them
-    if (e->suddenDeathWallsPlaced) {
-        e->suddenDeathWallsPlaced = false;
-        DEBUG_LOG("removing sudden death walls");
-        // remove walls from the end of the array, sudden death walls
-        // are added last
-        for (int16_t i = cc_array_size(e->walls) - 1; i >= 0; i--) {
-            wallEntity *wall = safe_array_get_at(e->walls, i);
-            if (!wall->isSuddenDeath) {
-                // if we reached the first non sudden death wall, we're done
-                break;
-            }
-            cc_array_remove_last(e->walls, NULL);
-            destroyWall(e, wall, true);
-        }
-    }
-
-    // place floating walls with a set position if there are any
-    const mapEntry *map = maps[e->mapIdx];
-    if (!map->hasSetFloatingWalls) {
-        return;
-    }
-    DEBUG_LOG("placing set floating walls");
-
-    const uint8_t columns = map->columns;
-    const uint8_t rows = map->rows;
-    const char *layout = map->layout;
-    uint16_t cellIdx = 0;
-
-    for (int row = 0; row < rows; row++) {
-        for (int col = 0; col < columns; col++) {
-            char cellType = layout[col + (row * columns)];
-
-            enum entityType wallType;
-            switch (cellType) {
-            case 'w':
-                wallType = STANDARD_WALL_ENTITY;
-                break;
-            case 'b':
-                wallType = BOUNCY_WALL_ENTITY;
-                break;
-            case 'd':
-                wallType = DEATH_WALL_ENTITY;
-                break;
-            default:
-                cellIdx++;
-                continue;
-            }
-
-            const mapCell *cell = safe_array_get_at(e->cells, cellIdx);
-            createWall(e, cell->pos, FLOATING_WALL_THICKNESS, FLOATING_WALL_THICKNESS, cellIdx, wallType, true);
-            cellIdx++;
-        }
-    }
-}
-
 void setupMap(iwEnv *e, const uint8_t mapIdx) {
-    // reset the map if we're switching to the same map
-    if (e->mapIdx == mapIdx) {
-        resetMap(e);
-        return;
-    }
-
     // clear the old map
     for (size_t i = 0; i < cc_array_size(e->walls); i++) {
         wallEntity *wall = safe_array_get_at(e->walls, i);
@@ -442,6 +379,15 @@ void setupMap(iwEnv *e, const uint8_t mapIdx) {
     cc_array_remove_all(e->walls);
     cc_array_remove_all(e->cells);
     e->suddenDeathWallsPlaced = false;
+
+    // start from a new world, the physics depend on the bodies a world
+    // had before
+    if (b2World_IsValid(e->worldID)) {
+        b2DestroyWorld(e->worldID);
+    }
+    b2WorldDef worldDef = b2DefaultWorldDef();
+    worldDef.gravity = (b2Vec2){.x = 0.0f, .y = 0.0f};
+    e->worldID = b2CreateWorld(&worldDef);
 
     const uint8_t columns = maps[mapIdx]->columns;
     const uint8_t rows = maps[mapIdx]->rows;
@@ -629,8 +575,6 @@ void initMaps(iwEnv *e) {
         }
         cc_array_remove_all(e->floatingWalls);
     }
-
-    e->mapIdx = -1;
 }
 
 void destroyMaps() {

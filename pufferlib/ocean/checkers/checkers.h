@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #define EMPTY 0
 #define AGENT 1
@@ -39,6 +38,7 @@ typedef struct {
   unsigned int rng;
   int size;
   int tick;
+  float episode_return;
   int current_player;
   int agent_pieces;
   int opponent_pieces;
@@ -561,11 +561,10 @@ void scripted_random_move(Checkers *env) {
   int current_king = env->current_player == AGENT ? AGENT_KING : OPPONENT_KING;
   int has_captures = capture_available(env);
 
-  srand(time(NULL));
   int i;
   int num_positions = env->size * env->size;
   while (1) {
-    i = random() % num_positions;
+    i = rand_r(&env->rng) % num_positions;
     int piece = env->observations[i];
     if (piece != current_pawn && piece != current_king)
       continue;
@@ -653,7 +652,7 @@ void add_log(Checkers *env) {
   env->log.perf += (env->rewards[0] > 0) ? 1 : 0;
   env->log.score += evaluate_position(env);
   env->log.episode_length += env->tick;
-  env->log.episode_return += env->rewards[0];
+  env->log.episode_return += env->episode_return;
   if (env->terminals[0] == 1)
     env->log.winrate += get_winner(env) == AGENT ? 1.0f : 0.0f;
   env->log.n += 1;
@@ -662,6 +661,7 @@ void add_log(Checkers *env) {
 // Required function
 void c_reset(Checkers *env) {
   env->tick = 0;
+  env->episode_return = 0;
 
   int tiles = env->size * env->size;
   for (int i = 0; i < tiles; i++)
@@ -692,19 +692,16 @@ void c_step(Checkers *env) {
   env->terminals[0] = 0;
 
   make_move(env, action);
+  while (env->current_player == OPPONENT && env->terminals[0] == 0)
+    scripted_step(env, 1);
+  env->episode_return += env->rewards[0];
 
-  env->rewards[0] = clamp(env->rewards[0], -1.0f, 1.0f);
   if (env->terminals[0] == 1) {
     add_log(env);
+    if (env->final_observations)
+      memcpy(env->final_observations, env->observations,
+             env->size * env->size * sizeof(unsigned char));
     c_reset(env);
-    return;
-  }
-
-  scripted_step(env, 1);
-  if (env->terminals[0] == 1) {
-    add_log(env);
-    c_reset(env);
-    return;
   }
 }
 

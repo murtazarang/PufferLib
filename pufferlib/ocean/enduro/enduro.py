@@ -11,7 +11,7 @@ class Enduro(pufferlib.PufferEnv):
                  log_interval=128, buf=None, seed=0):
         
         self.single_observation_space = gymnasium.spaces.Box(
-            low=0, high=1, shape=(8 + (5 * max_enemies) + 9 + 1,), dtype=np.float32
+            low=-1, high=1.5, shape=(8 + (5 * max_enemies) + 9 + 1,), dtype=np.float32
         )
         # Example: 9 discrete actions
         self.single_action_space = gymnasium.spaces.Discrete(9)

@@ -26,7 +26,6 @@
 #define PIXEL_SCALE 4
 #define PIXEL_WIDTH (84*2)
 #define PIXEL_HEIGHT 84
-#define MAX_TICKS 3000
 
 // Day colors
 const Color BALL_COLOR = {255, 200, 20, 255};
@@ -67,8 +66,8 @@ float to_y_pixel(float y){
     return WINDOW_HEIGHT - y * FACTOR;
 }
 
-float randf() {
-    return (float)rand() / (float)RAND_MAX;
+float randf(unsigned int* rng) {
+    return (float)rand_r(rng) / (float)RAND_MAX;
 }
 
 // OBJECTS
@@ -400,6 +399,7 @@ typedef struct {
     float* bot_observations; // Optional, for bot control
     float* bot_actions; // Optional, for bot control
     int tick;
+    int max_episode_steps;
     Texture2D puffers;
 } SlimeVolley;
 
@@ -427,8 +427,8 @@ void init(SlimeVolley* env) {
 void c_reset(SlimeVolley* env) {
     env->tick = 0;
     env->delay_frames = INIT_DELAY_FRAMES;
-    float ball_vx = 40.0f*randf() - 20.0f;
-    float ball_vy = 15.0f*randf() + 10.0f;
+    float ball_vx = 40.0f*randf(&env->rng) - 20.0f;
+    float ball_vy = 15.0f*randf(&env->rng) + 10.0f;
     *env->ball = (Ball){
         .x = 0,
         .y = REF_W/4,
@@ -474,8 +474,8 @@ float clip(float val, float min, float max) {
 }
 
 void new_match(SlimeVolley* env) {
-    float ball_vx = 40.0f*randf() - 20.0f;
-    float ball_vy = 15.0f*randf() + 10.0f;
+    float ball_vx = 40.0f*randf(&env->rng) - 20.0f;
+    float ball_vy = 15.0f*randf(&env->rng) + 10.0f;
     *env->ball = (Ball){
         .x = 0,
         .y = REF_W/4,
@@ -569,16 +569,19 @@ void c_step(SlimeVolley* env) {
     agent_update_state(left, ball, right);
     agent_update_state(right, ball, left);
 
-    if (env->tick > MAX_TICKS || left->lives <= 0 || right->lives <= 0){
+    if (env->tick >= env->max_episode_steps || left->lives <= 0 || right->lives <= 0){
         unsigned char* done = (left->lives <= 0 || right->lives <= 0) ? env->terminals : env->truncations;
         done[0] = 1;
         if (env->num_agents == 2){
             done[1] = 1;
         }
-        env->log.perf = (left->lives - right->lives + 5.0f)  / 10.0f; // normalize to 0-1
-        env->log.score = (float)(left->lives - right->lives);
-        env->log.episode_return = (5.0f - right->lives);
-        env->log.episode_length = (float)env->tick;
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, 12*env->num_agents*sizeof(float));
+        }
+        env->log.perf += (left->lives - right->lives + 5.0f)  / 10.0f; // normalize to 0-1
+        env->log.score += (float)(left->lives - right->lives);
+        env->log.episode_return += (5.0f - right->lives);
+        env->log.episode_length += (float)env->tick;
         env->log.n++;
         c_reset(env);
     }

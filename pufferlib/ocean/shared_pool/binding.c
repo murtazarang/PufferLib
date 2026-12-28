@@ -12,6 +12,7 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->interactive_food_reward = unpack(kwargs, "interactive_food_reward");
     env->reward_move = unpack(kwargs, "reward_move");
     env->food_base_spawn_rate = unpack(kwargs, "food_base_spawn_rate");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init_ccpr(env);
     return 0;
 }

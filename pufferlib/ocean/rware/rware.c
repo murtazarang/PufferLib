@@ -30,7 +30,8 @@ void demo(int map_choice) {
         .num_requested_shelves = 8,
         .grid_square_size = 64,
         .human_agent_idx = 0,
-	.reward_type = 2
+	.reward_type = 2,
+        .rng = 1
     };
     Weights* weights = load_weights("resources/rware/rware_weights.bin", 136454);
     int logit_sizes[1] = {5};
@@ -97,7 +98,8 @@ void performance_test() {
         .map_choice = 2,
         .num_agents = 4,
         .num_requested_shelves = 4,
-	.reward_type = 2
+	.reward_type = 2,
+        .rng = 1
     };
     allocate(&env);
     c_reset(&env);

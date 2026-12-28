@@ -242,23 +242,17 @@ class Password(gymnasium.Env):
  
     def __init__(self, password_length=5, hard_fixed_seed=42):
         self.password_length = password_length
-        self.hard_fixed_seed = hard_fixed_seed
+        # Password problem requires a single fixed seed
+        # for all environments
+        self.solution = np.random.RandomState(hard_fixed_seed).randint(
+            0, 2, size=password_length).astype(np.float32)
         self.observation_space=gymnasium.spaces.Box(
             low=-1, high=1, shape=(password_length,))
         self.action_space=gymnasium.spaces.Discrete(2)
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
-        # Bandit problem requires a single fixed seed
-        # for all environments
-        seed = self.hard_fixed_seed
-        if seed is not None:
-            random.seed(seed)
-            np.random.seed(seed)
-
         self.observation = np.zeros(self.password_length, dtype=np.float32) - 1
-        self.solution = np.random.randint(
-            0, 2, size=self.password_length).astype(np.float32)
         self.tick = 0
 
         return self.observation, {}
@@ -305,23 +299,26 @@ class Password(gymnasium.Env):
 
 class Performance(gymnasium.Env):
     def __init__(self, delay_mean=0, delay_std=0, bandwidth=1):
-        np.random.seed(time.time_ns() % 2**32)
-
         self.observation_space = gymnasium.spaces.Box(
             low=-2**20, high=2**20,
             shape=(bandwidth,), dtype=np.float32
         )
         self.action_space = gymnasium.spaces.Discrete(2)
-        self.observation = self.observation_space.sample()
+        self.delay_mean = delay_mean
+        self.delay_std = delay_std
+        self.bandwidth = bandwidth
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
+        super().reset(seed=seed)
+        self.observation = self.np_random.uniform(
+            -2**20, 2**20, self.bandwidth).astype(np.float32)
         return self.observation, {}
 
     def step(self, action):
         start = time.process_time()
         idx = 0
-        target_time = self.delay_mean + self.delay_std*np.random.randn()
+        target_time = self.delay_mean + self.delay_std*self.np_random.standard_normal()
         while time.process_time() - start < target_time:
             idx += 1
 
@@ -329,25 +326,25 @@ class Performance(gymnasium.Env):
 
 class PerformanceEmpiric(gymnasium.Env):
     def __init__(self, count_n=0, count_std=0, bandwidth=1):
-        np.random.seed(time.time_ns() % 2**32)
-
         self.observation_space = gymnasium.spaces.Box(
             low=-2**20, high=2**20,
             shape=(bandwidth,), dtype=np.float32
         )
         self.action_space = gymnasium.spaces.Discrete(2)
-        self.observation = self.observation_space.sample()
         self.count_n = count_n
         self.count_std = count_std
         self.bandwidth = bandwidth
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
+        super().reset(seed=seed)
+        self.observation = self.np_random.uniform(
+            -2**20, 2**20, self.bandwidth).astype(np.float32)
         return self.observation, {}
 
     def step(self, action):
         idx = 0
-        target = self.count_n  +  self.count_std * np.random.randn()
+        target = self.count_n  +  self.count_std * self.np_random.standard_normal()
         while idx < target:
             idx += 1
 
@@ -379,9 +376,10 @@ class Spaces(gymnasium.Env):
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
+        super().reset(seed=seed)
         self.observation = {
-            'image': np.random.rand(5, 5).astype(np.float32),
-            'flat': np.random.randint(-1, 2, (5,), dtype=np.int8),
+            'image': self.np_random.random((5, 5)).astype(np.float32),
+            'flat': self.np_random.integers(-1, 2, (5,), dtype=np.int8),
         }
         self.image_sign = np.sum(self.observation['image']) > 0
         self.flat_sign = np.sum(self.observation['flat']) > 0
@@ -549,10 +547,6 @@ class Stochastic(gymnasium.Env):
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
-        if seed is not None:
-            random.seed(seed)
-            np.random.seed(seed)
-
         self.tick = 0
         self.count = 0
         self.action = 0

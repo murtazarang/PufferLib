@@ -8,7 +8,7 @@ from pufferlib.ocean.chain_mdp import binding
 
 class Chain(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None, log_interval=128, size=11, buf=None, seed=0):
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        self.single_observation_space = gymnasium.spaces.Box(low=0, high=size-1,
             shape=(1,), dtype=np.uint8)
         self.single_action_space = gymnasium.spaces.Discrete(2)
         self.render_mode = render_mode

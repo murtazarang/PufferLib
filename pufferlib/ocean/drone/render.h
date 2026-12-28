@@ -191,13 +191,14 @@ void c_render(DroneEnv *env) {
 
   if (IsKeyPressed(KEY_SPACE)) {
     env->task = (DroneTask)((env->task + 1) % TASK_N);
+    unsigned int rng = env->rng;
 
     if (env->task == RACE) {
-      reset_rings(env->ring_buffer, env->max_rings);
+      reset_rings(env->ring_buffer, env->max_rings, &rng);
     }
 
     for (int i = 0; i < env->num_agents; i++) {
-      set_target(env->task, env->agents, i, env->num_agents);
+      set_target(env->task, env->agents, i, env->num_agents, &rng);
     }
   }
 

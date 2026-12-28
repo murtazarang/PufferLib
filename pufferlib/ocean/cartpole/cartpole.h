@@ -8,7 +8,6 @@
 
 #define X_THRESHOLD 2.4f
 #define THETA_THRESHOLD_RADIANS (12 * 2 * M_PI / 360)
-#define MAX_STEPS 200
 #define WIDTH 600
 #define HEIGHT 200
 #define SCALE 100
@@ -52,20 +51,17 @@ struct Cartpole {
     float force_mag;
     float tau;
     int continuous;
+    int max_episode_steps;
     float episode_return;
 };
 
 void add_log(Cartpole* env) {
-    if (env->episode_return > 0) {
-        env->log.perf = env->episode_return / MAX_STEPS;
-    } else {
-        env->log.perf = 0.0f;
-    }
+    env->log.perf += env->episode_return / env->max_episode_steps;
     env->log.episode_length += env->tick;
     env->log.score += env->tick;
     env->log.x_threshold_termination += (env->x < -X_THRESHOLD || env->x > X_THRESHOLD);
     env->log.pole_angle_termination += (env->theta < -THETA_THRESHOLD_RADIANS || env->theta > THETA_THRESHOLD_RADIANS);
-    env->log.max_steps_termination += (env->tick >= MAX_STEPS);
+    env->log.max_steps_termination += (env->tick >= env->max_episode_steps);
     env->log.n += 1;
 }
 
@@ -146,10 +142,10 @@ void compute_observations(Cartpole* env) {
 
 void c_reset(Cartpole* env) {
     env->episode_return = 0.0f;
-    env->x = ((float)rand() / (float)RAND_MAX) * 0.08f - 0.04f;
-    env->x_dot = ((float)rand() / (float)RAND_MAX) * 0.08f - 0.04f;
-    env->theta = ((float)rand() / (float)RAND_MAX) * 0.08f - 0.04f;
-    env->theta_dot = ((float)rand() / (float)RAND_MAX) * 0.08f - 0.04f;
+    env->x = ((float)rand_r(&env->rng) / (float)RAND_MAX) * 0.08f - 0.04f;
+    env->x_dot = ((float)rand_r(&env->rng) / (float)RAND_MAX) * 0.08f - 0.04f;
+    env->theta = ((float)rand_r(&env->rng) / (float)RAND_MAX) * 0.08f - 0.04f;
+    env->theta_dot = ((float)rand_r(&env->rng) / (float)RAND_MAX) * 0.08f - 0.04f;
     env->tick = 0;
     
     compute_observations(env);
@@ -202,18 +198,20 @@ void c_step(Cartpole* env) {
     
     bool terminated = env->x < -X_THRESHOLD || env->x > X_THRESHOLD ||
                 env->theta < -THETA_THRESHOLD_RADIANS || env->theta > THETA_THRESHOLD_RADIANS;
-    bool truncated = env->tick >= MAX_STEPS;
+    bool truncated = env->tick >= env->max_episode_steps;
     bool done = terminated || truncated;
 
-    env->rewards[0] = done ? 0.0f : 1.0f;
+    env->rewards[0] = 1.0f;
     env->episode_return += env->rewards[0];
     env->terminals[0] = terminated ? 1 : 0;
     env->truncations[0] = truncated && !terminated;
 
+    compute_observations(env);
     if (done) {
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, 4*sizeof(float));
+        }
         add_log(env);
         c_reset(env);
     }
-
-    compute_observations(env);
 }

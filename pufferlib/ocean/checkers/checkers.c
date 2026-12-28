@@ -1,7 +1,7 @@
 #include "checkers.h"
 
 int main() {
-  Checkers env = {.size = 8};
+  Checkers env = {.size = 8, .rng = 1};
   env.observations =
       (unsigned char *)calloc(env.size * env.size, sizeof(unsigned char));
   env.actions = (int *)calloc(1, sizeof(int));

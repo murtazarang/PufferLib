@@ -3,7 +3,6 @@
 #include <math.h>
 #include <assert.h>
 #include <string.h>
-#include <time.h>
 #include "raylib.h"
 
 #define NOOP 0
@@ -201,7 +200,7 @@ void place_agent(CRware* env, int agent_idx) {
     
     int found_valid_position = 0;
     while (!found_valid_position) {
-        int random_pos = rand() % map_size;
+        int random_pos = rand_r(&env->rng) % map_size;
         
         // Skip if position is not empty
         if (env->warehouse_states[random_pos] != EMPTY) {
@@ -217,7 +216,7 @@ void place_agent(CRware* env, int agent_idx) {
         // Position is valid, place the agent
         env->old_agent_locations[agent_idx] = random_pos;
         env->agent_locations[agent_idx] = random_pos;
-        env->agent_directions[agent_idx] = rand() % 4;
+        env->agent_directions[agent_idx] = rand_r(&env->rng) % 4;
         env->agent_states[agent_idx] = 0;
         found_valid_position = 1;
     }
@@ -236,7 +235,7 @@ int request_new_shelf(CRware* env) {
         total_shelves = 144;
         shelf_locations = medium_shelf_locations;
     }
-    int random_index = rand() % total_shelves;
+    int random_index = rand_r(&env->rng) % total_shelves;
     int shelf_location = shelf_locations[random_index];
     if (env->warehouse_states[shelf_location] == SHELF ) {
         env->warehouse_states[shelf_location] = REQUESTED_SHELF;
@@ -246,8 +245,6 @@ int request_new_shelf(CRware* env) {
 }
 
 void generate_map(CRware* env,const int* map) {
-    // seed new random
-    srand(time(NULL));
     int map_size = map_sizes[env->map_choice - 1];
     memcpy(env->warehouse_states, map, map_size * sizeof(int));
 
@@ -256,6 +253,7 @@ void generate_map(CRware* env,const int* map) {
         requested_shelves_count += request_new_shelf(env);
     }
     // set agents random locations
+    memset(env->agent_locations, -1, env->num_agents * sizeof(int));
     for (int i = 0; i < env->num_agents; i++) {
         place_agent(env, i);
     }
@@ -385,6 +383,7 @@ void c_reset(CRware* env) {
     }
     for(int x = 0;x<env->num_agents; x++){
 	    env->scores[x] = 0.0;
+	    env->agent_logs[x] = (Log){0};
     }
     compute_observations(env);
     

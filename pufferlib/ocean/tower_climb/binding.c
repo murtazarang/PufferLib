@@ -10,12 +10,13 @@ static PyObject* my_shared(PyObject* self, PyObject* args, PyObject* kwargs) {
     PuzzleState* puzzle_states = calloc(num_maps, sizeof(PuzzleState));
 
     for (int i = 0; i < num_maps; i++) {
-        int goal_height = rand() % 4 + 5;
+        unsigned int rng = 1 + i;
+        int goal_height = rand_r(&rng) % 4 + 5;
         int min_moves = 10;
         int max_moves = 15;
         init_level(&levels[i]);
         init_puzzle_state(&puzzle_states[i]);
-        cy_init_random_level(&levels[i], goal_height, max_moves, min_moves, i);
+        cy_init_random_level(&levels[i], goal_height, max_moves, min_moves, &rng);
         levelToPuzzleState(&levels[i], &puzzle_states[i]);
     }
 
@@ -33,6 +34,7 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->reward_fall_row = unpack(kwargs, "reward_fall_row");
     env->reward_illegal_move = unpack(kwargs, "reward_illegal_move");
     env->reward_move_block = unpack(kwargs, "reward_move_block");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init(env);
 
     PyObject* handle_obj = PyDict_GetItemString(kwargs, "state");

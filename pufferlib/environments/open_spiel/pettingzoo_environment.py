@@ -1,17 +1,21 @@
 from pdb import set_trace as T
-import numpy as np
 
 import pufferlib
 
 from pufferlib.environments.open_spiel.utils import (
-    solve_chance_nodes,
-    get_obs_and_infos,
+    new_game,
+    act,
+    get_obs,
     observation_space,
     action_space,
-    init,
+    init as base_init,
     render,
     close,
 )
+
+def init(state, **kwargs):
+    base_init(state, **kwargs)
+    state.num_actions += 1
 
 def agents(state):
     return state.agents
@@ -25,35 +29,41 @@ def pz_observation_space(state, agent):
 def pz_action_space(state, agent):
     return action_space(state)
 
+def get_all_obs(state):
+    obs = {a: get_obs(state, a) for a in state.possible_agents}
+    for a in obs:
+        obs[a]['action_mask'][-1] = a != state.state.current_player()
+
+    return obs
+
 def reset(state, seed = None, options = None):
-    state.state = state.env.new_initial_state()
-    obs, infos = get_obs_and_infos(state)
+    if seed is not None:
+        state.rng.seed(seed)
+
+    new_game(state)
     state.agents = state.possible_agents
-
-    if not state.has_reset:
-        state.has_reset = True
-        state.seed_value = seed
-        np.random.seed(seed)
-
-    return obs, infos
+    return get_all_obs(state), {a: {} for a in state.agents}
 
 def step(state, actions):
     curr_player = state.state.current_player()
-    solve_chance_nodes(state)
-    state.state.apply_action(actions[curr_player])
-    obs, infos = get_obs_and_infos(state)
-    rewards = {ag: r for ag, r in enumerate(state.state.returns())}
+    last_returns = state.state.returns()
+
+    if actions[curr_player] in state.state.legal_actions():
+        act(state, actions[curr_player])
+
+    rewards = {a: r - last for a, (r, last) in enumerate(
+        zip(state.state.returns(), last_returns))}
 
     # Are we done?
     is_terminated = state.state.is_terminal()
-    terminateds = {a: False for a in obs}
-    truncateds = {a: False for a in obs}
+    terminateds = {a: is_terminated for a in state.possible_agents}
+    truncateds = {a: False for a in state.possible_agents}
+    infos = {a: {} for a in state.possible_agents}
 
     if is_terminated:
-        terminateds = {a: True for a in state.possible_agents}
         state.agents = []
 
-    return obs, rewards, terminateds, truncateds, infos
+    return get_all_obs(state), rewards, terminateds, truncateds, infos
 
 class OpenSpielPettingZooEnvironment:
     __init__ = init

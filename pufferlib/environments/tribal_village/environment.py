@@ -10,8 +10,9 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-import pufferlib
-from pufferlib.emulation import key_first
+import numpy as np
+
+import pufferlib.emulation
 
 
 def _import_tribal_village_env():
@@ -36,32 +37,44 @@ def _import_tribal_village_env():
 or keep a checkout at ../tribal-village containing tribal_village_env/.""") from exc
 
 
+class TribalVillagePettingZoo:
+    def __init__(self, env, seed):
+        self.env = env
+        self.rng = np.random.default_rng(seed)
+        self.agents = self.possible_agents = env.possible_agents
+        self.render_mode = env.render_mode
+        self.render = env.render
+        self.step = env.step
+        self.close = env.close
+
+    def observation_space(self, agent):
+        return self.env.single_observation_space
+
+    def action_space(self, agent):
+        return self.env.single_action_space
+
+    def reset(self, seed=None):
+        if seed is not None:
+            self.rng = np.random.default_rng(seed)
+
+        self.env.config['seed'] = self.rng.integers(1, 2**31)
+        self.env._apply_nim_config()
+        return self.env.reset()
+
+
 def env_creator(name='tribal_village'):
     return functools.partial(make, name=name)
 
 
-def make(name='tribal_village', config=None, buf=None, **kwargs):
+def make(name='tribal_village', config=None, buf=None, seed=0, max_episode_steps=1000, **kwargs):
     """Create a tribal village PufferLib environment instance."""
     TribalVillageEnv = _import_tribal_village_env()
 
     # Merge config with kwargs
     if config is None:
         config = {}
-    config = {**config, **kwargs}
+    config = {**config, **kwargs, 'max_steps': max_episode_steps}
 
     # Create the environment
-    env = TribalVillageEnv(config=config, buf=buf)
-
-    # The env returns {agent: {}} infos. Turn them key-first, so no keys gives {}.
-    env_reset, env_step = env.reset, env.step
-
-    def reset(seed=None, options=None):
-        observations, infos = env_reset(seed=seed, options=options)
-        return observations, key_first(infos, env.agents)
-
-    def step(actions):
-        *results, infos = env_step(actions)
-        return *results, key_first(infos, env.agents)
-
-    env.reset, env.step = reset, step
-    return env
+    env = TribalVillagePettingZoo(TribalVillageEnv(config=config), seed)
+    return pufferlib.emulation.PettingZooPufferEnv(env=env, buf=buf)

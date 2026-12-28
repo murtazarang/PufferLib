@@ -15,6 +15,7 @@ class PyCPR(pufferlib.PufferEnv):
                 interactive_food_reward=5.0,
                 reward_move=-0.01,
                 food_base_spawn_rate=2e-3,
+                max_episode_steps=1001,
                 report_interval=1,
                 render_mode=None, 
                 buf=None,
@@ -53,6 +54,7 @@ class PyCPR(pufferlib.PufferEnv):
                 interactive_food_reward=interactive_food_reward,
                 reward_move=reward_move,
                 food_base_spawn_rate=food_base_spawn_rate,
+                max_episode_steps=max_episode_steps,
             )
             c_envs.append(env_id)
 

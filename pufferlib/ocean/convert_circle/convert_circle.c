@@ -12,6 +12,7 @@ int main() {
       .num_resources = 6,
       .equidistant = 1,
       .radius = 400,
+      .rng = time(NULL),
   };
   srand(time(NULL));
   init(&env);

@@ -120,6 +120,7 @@ void demo() {
         .reward_distance = 0.05,
         .reward_tower = 3.0,
         .script_opponents = script_opponents,
+        .rng = 1,
     };
     allocate_moba(&env);
     c_reset(&env);
@@ -152,6 +153,7 @@ void test_performance(float test_time) {
         .reward_distance = 0.05,
         .reward_tower = 3.0,
         .script_opponents = script_opponents,
+        .rng = 1,
     };
     allocate_moba(&env);
 
@@ -187,6 +189,7 @@ void test_bugs(float test_time) {
         .reward_distance = 0.05,
         .reward_tower = 3.0,
         .script_opponents = true,
+        .rng = 1,
     };
     allocate_moba(&env);
 

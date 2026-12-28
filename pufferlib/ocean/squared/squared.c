@@ -9,7 +9,7 @@
 #include "squared.h"
 
 int main() {
-    Squared env = {.size = 11};
+    Squared env = {.size = 11, .rng = 1};
     env.observations = (unsigned char*)calloc(env.size*env.size, sizeof(unsigned char));
     env.actions = (int*)calloc(1, sizeof(int));
     env.rewards = (float*)calloc(1, sizeof(float));

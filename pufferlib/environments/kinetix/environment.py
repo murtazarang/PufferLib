@@ -1,7 +1,10 @@
 import functools
-import numpy as np
+import os
 
 import pufferlib
+import pufferlib.emulation
+
+os.environ.setdefault('XLA_PYTHON_CLIENT_PREALLOCATE', 'false')
 
 train_levels = [
     "s/h0_weak_thrust",
@@ -81,7 +84,7 @@ train_levels = [
 ]
 
 
-def env_creator(name="kinetix"):
+def env_creator(name="kinetix-symbolic-discrete"):
     from kinetix.environment.env import ObservationType, ActionType
 
     _, obs, act = name.split("-")
@@ -103,23 +106,18 @@ def make(name, *args, **kwargs):
     return KinetixPufferEnv(*args, **kwargs)
 
 
-class KinetixPufferEnv(pufferlib.environment.PufferEnv):
-    def __init__(self, observation_type, action_type, num_envs=1, buf=None):
+class KinetixPufferEnv(pufferlib.emulation.GymnaxPufferEnv):
+    def __init__(self, observation_type, action_type, max_episode_steps=256, num_envs=1, buf=None, seed=0):
 
-        from kinetix.environment.env import make_kinetix_env, ObservationType, ActionType
+        from kinetix.environment.env import make_kinetix_env, ObservationType
         from kinetix.environment.env_state import EnvParams, StaticEnvParams
-        from kinetix.environment.ued.ued_state import UEDParams
         from kinetix.environment.ued.ued import make_reset_fn_list_of_levels
 
         import jax
-        from gymnax.environments.spaces import gymnax_space_to_gym_space
+        import jax.numpy as jnp
 
-        self.observation_type = observation_type
-        self.action_type = action_type
-
-        # Use default parameters
-        env_params = EnvParams()
-        static_env_params = StaticEnvParams().replace()
+        env_params = EnvParams(max_timesteps=max_episode_steps)
+        static_env_params = StaticEnvParams()
 
         # Create the environment
         env = make_kinetix_env(
@@ -128,53 +126,20 @@ class KinetixPufferEnv(pufferlib.environment.PufferEnv):
             reset_fn=make_reset_fn_list_of_levels(train_levels, static_env_params),
             env_params=env_params,
             static_env_params=static_env_params,
+            auto_reset=False,
         )
 
-        self.single_observation_space = gymnax_space_to_gym_space(env.observation_space(env_params))
-        self.single_action_space = gymnax_space_to_gym_space(env.action_space(env_params))
-        self.num_agents = num_envs
+        if observation_type == ObservationType.PIXELS:
+            get_obs = env.get_obs
+            env.get_obs = lambda state: get_obs(state).image
 
-        self.env = env
+        env_step = env.step
+        def step(key, state, action, params):
+            obs, state, reward, done, info = env_step(key, state, action, params)
+            info['nan_end'] = jax.tree.reduce(jnp.logical_or,
+                jax.tree.map(lambda x: jnp.isnan(x).any(), state))
+            reward = jnp.where(info['nan_end'], 0.0, reward)
+            return obs, state, reward, done, info
+        env.step = step
 
-        super().__init__(buf)
-        self.env_params = env_params
-        self.env = env
-
-        self.reset_fn = jax.jit(jax.vmap(env.reset, in_axes=(0, None)))
-        self.step_fn = jax.jit(jax.vmap(env.step, in_axes=(0, 0, 0, None)))
-        self.rng = jax.random.PRNGKey(0)
-
-    def reset(self, rng, params=None):
-        import jax
-        from torch.utils import dlpack as torch_dlpack
-
-        self.rng, _rng = jax.random.split(self.rng)
-        self.rngs = jax.random.split(_rng, self.num_agents)
-        obs, self.state = self.reset_fn(self.rngs, params)
-        obs = self._obs_to_tensor(obs)
-
-        self.observations = torch_dlpack.from_dlpack(jax.dlpack.to_dlpack(obs))
-        return self.observations, []
-
-    def step(self, action):
-        import jax
-        from torch.utils import dlpack as torch_dlpack
-
-        obs, self.state, reward, done, info = self.step_fn(self.rngs, self.state, action, self.env_params)
-        obs = self._obs_to_tensor(obs)
-
-        # Convert JAX array to DLPack, then to PyTorch tensor
-        self.observations = torch_dlpack.from_dlpack(jax.dlpack.to_dlpack(obs))
-        self.rewards = np.asarray(reward)
-        self.terminals = np.asarray(done)
-        infos = [{k: v.mean().item() for k, v in info.items()} | {"reward": self.rewards.mean()} ]
-        return self.observations, self.rewards, self.terminals, self.terminals, infos
-
-    def _obs_to_tensor(self, obs):
-        from kinetix.environment.env import ObservationType
-        if self.observation_type == ObservationType.PIXELS:
-            return obs.image
-        elif self.observation_type == ObservationType.SYMBOLIC_FLAT:
-            return obs
-        else:
-            raise ValueError(f"Unknown observation type: {self.observation_type}.")
+        super().__init__(env, env_params, num_envs=num_envs, buf=buf, seed=seed)

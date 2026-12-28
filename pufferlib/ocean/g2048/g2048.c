@@ -17,6 +17,7 @@ int main() {
         .scaffolding_ratio = 0.0,
         .use_heuristic_rewards = false,
         .snake_reward_weight = 0.0,
+        .rng = time(NULL),
     };
     init(&env);
 

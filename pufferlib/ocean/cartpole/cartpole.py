@@ -6,6 +6,7 @@ from pufferlib.ocean.cartpole import binding
 class Cartpole(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, cart_mass=1.0, pole_mass=0.1,
             pole_length=0.5, gravity=9.8, force_mag=10.0, dt=0.02,
+            max_episode_steps=200,
             render_mode='human', report_interval=1, continuous=False,
             buf=None, seed=0):
         self.render_mode = render_mode
@@ -47,6 +48,7 @@ class Cartpole(pufferlib.PufferEnv):
             force_mag=force_mag,
             dt=dt,
             continuous=int(self.continuous),
+            max_episode_steps=max_episode_steps,
         )
    
     def reset(self, seed=None):

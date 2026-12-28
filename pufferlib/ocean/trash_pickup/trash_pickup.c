@@ -11,7 +11,8 @@ void demo(int grid_size, int num_agents, int num_trash, int num_bins, int max_st
         .num_bins = num_bins,
         .max_steps = max_steps,
         .agent_sight_range = 5,
-        .do_human_control = true
+        .do_human_control = true,
+        .rng = 1
     };
 
     bool use_pretrained_model = true;
@@ -87,7 +88,8 @@ void performance_test() {
         .num_trash = 20,
         .num_bins = 1,
         .max_steps = 150,
-        .agent_sight_range = 5
+        .agent_sight_range = 5,
+        .rng = 1
     };
     allocate(&env);
     c_reset(&env);

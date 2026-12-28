@@ -29,7 +29,7 @@ class Freeway(pufferlib.PufferEnv):
     ):
         assert level < 8, "Level should be in {0, 1, 2, 3, 4, 5, 6, 7} or -1. Level -1 is a random mix of all 8 supported levels."
         self.single_observation_space = gymnasium.spaces.Box(
-            low=0, high=1, shape=(34,), dtype=np.float32
+            low=0, high=3, shape=(34,), dtype=np.float32
         )
         self.render_mode = render_mode
         self.num_agents = num_envs

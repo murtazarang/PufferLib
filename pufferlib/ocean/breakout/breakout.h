@@ -434,7 +434,7 @@ void step_frame(Breakout* env, float action) {
 
         env->ball_vy = cos(direction) * env->ball_speed * TICK_RATE;
         env->ball_vx = sin(direction) * env->ball_speed * TICK_RATE;
-        if (rand() % 2 == 0) {
+        if (rand_r(&env->rng) % 2 == 0) {
             env->ball_vx = -env->ball_vx;
         }
     }   
@@ -466,6 +466,10 @@ void step_frame(Breakout* env, float action) {
     }
     if (env->num_balls < 0 || env->score == env->max_score) {
         env->terminals[0] = 1;
+        compute_observations(env);
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, (10 + env->num_bricks)*sizeof(float));
+        }
         add_log(env);
         c_reset(env);
     }
@@ -479,6 +483,9 @@ void c_step(Breakout* env) {
     for (int i = 0; i < env->frameskip; i++) {
         env->tick += 1;
         step_frame(env, action);
+        if (env->terminals[0]) {
+            return;
+        }
     }
 
     compute_observations(env);

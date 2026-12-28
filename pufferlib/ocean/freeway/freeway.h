@@ -94,6 +94,7 @@ struct Freeway {
     
     int difficulty; // Global
     int level; 
+    int random_level;
     int lane_size;
     float road_start;
     float road_end;
@@ -155,10 +156,7 @@ void init(Freeway* env) {
     //enemies 
     env->enemies = (FreewayEnemy*)calloc(NUM_LANES*MAX_ENEMIES_PER_LANE, sizeof(FreewayEnemy));
     env->human_actions = (int*)calloc(1, sizeof(int));
-    if ((env->level < 0) || (env->level >= NUM_LEVELS)) {
-        env->level = rand() % NUM_LEVELS;
-    }
-    load_level(env, env->level);
+    env->random_level = (env->level < 0) || (env->level >= NUM_LEVELS);
 }
 
 void allocate(Freeway* env) {
@@ -203,7 +201,7 @@ void compute_observations(Freeway* env) {
         for (int i = 0; i < MAX_ENEMIES_PER_LANE; i++){
             enemy = &env->enemies[lane*MAX_ENEMIES_PER_LANE + i];
             if (enemy->is_enabled){
-                env->observations[4 + lane * MAX_ENEMIES_PER_LANE + i] = enemy->enemy_x / env->width;
+                env->observations[4 + lane * MAX_ENEMIES_PER_LANE + i] = fmodf(enemy->enemy_x + env->width, env->width) / env->width;
                 env->observations[4 + lane * MAX_ENEMIES_PER_LANE + i] += (lane < NUM_LANES/2 ? enemy->enemy_height/(2 * env->width): -enemy->enemy_height/(2 * env->width));
             }
             else {
@@ -217,7 +215,7 @@ void spawn_enemies(Freeway* env) {
     float lane_offset_x;
     FreewayEnemy* enemy;
     for (int lane = 0; lane < NUM_LANES; lane++) {
-        lane_offset_x =  env->width * (rand() / (float) RAND_MAX);
+        lane_offset_x =  env->width * (rand_r(&env->rng) / (float) RAND_MAX);
         for (int i = 0; i < MAX_ENEMIES_PER_LANE; i++){
             enemy = &env->enemies[lane * MAX_ENEMIES_PER_LANE + i];
             if (enemy->is_enabled){
@@ -298,10 +296,10 @@ void clip_enemy_position(Freeway* env, FreewayEnemy* enemy){
 void randomize_enemy_speed(Freeway* env) {
     FreewayEnemy* enemy;
     for (int lane = 0; lane < NUM_LANES; lane++) {
-        int delta_speed = (rand() % 3) - 1; // Randomly increase or decrease speed
+        int delta_speed = (rand_r(&env->rng) % 3) - 1; // Randomly increase or decrease speed
         for (int i = 0; i < MAX_ENEMIES_PER_LANE; i++) {
+            enemy = &env->enemies[lane*MAX_ENEMIES_PER_LANE + i];
             if (enemy->speed_randomization) {
-                enemy = &env->enemies[lane*MAX_ENEMIES_PER_LANE + i];
                 enemy->current_speed_idx = min(max(enemy->initial_speed_idx-2, enemy->current_speed_idx), enemy->initial_speed_idx+2);
                 enemy->current_speed_idx = min(max(0, enemy->current_speed_idx + delta_speed), 5);
                 enemy->enemy_vx = enemy->lane_idx < NUM_LANES/2 ? SPEED_VALUES[enemy->current_speed_idx] * TICK_RATE * env->width: -SPEED_VALUES[enemy->current_speed_idx] * TICK_RATE * env->width;
@@ -398,6 +396,10 @@ void c_reset(Freeway* env) {
     env->time_left = GAME_LENGTH;
     reset_player(env, &env->ai_player);
     reset_player(env, &env->human_player);
+    if (env->random_level) {
+        env->level = rand_r(&env->rng) % NUM_LEVELS;
+    }
+    load_level(env, env->level);
     spawn_enemies(env);
     compute_observations(env);
 }
@@ -420,7 +422,12 @@ void c_step(Freeway* env) {
     if (env->tick * TICK_RATE >= GAME_LENGTH) {
         env->terminals[0] = 1.0;
         add_log(env);
+        if (env->final_observations != NULL) {
+            compute_observations(env);
+            memcpy(env->final_observations, env->observations, (4 + NUM_LANES*MAX_ENEMIES_PER_LANE)*sizeof(float));
+        }
         c_reset(env);
+        return;
     }
     if (env->tick % RANDOMIZE_SPEED_FREQ == 0) {
         randomize_enemy_speed(env);

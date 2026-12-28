@@ -8,6 +8,7 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->height = unpack(kwargs, "height");
     env->card_width = unpack(kwargs, "card_width");
     env->card_height = unpack(kwargs, "card_height");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init_ctripletriad(env);
     return 0;
 }

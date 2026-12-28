@@ -14,7 +14,8 @@ void interactive() {
         .height = 690,
         .card_width = 576 / 3,
         .card_height = 672 / 3,
-        .game_over = 0,
+        .max_episode_steps = 30,
+        .rng = 1,
         .num_cards = 10,
     };
     allocate_ctripletriad(&env);
@@ -86,7 +87,8 @@ void performance_test() {
         .height = 690,
         .card_width = 576 / 3,
         .card_height = 672 / 3,
-        .game_over = 0,
+        .max_episode_steps = 30,
+        .rng = 1,
         .num_cards = 10,
     };
     allocate_ctripletriad(&env);

@@ -7,7 +7,6 @@
 #include "raylib.h"
 #include "raymath.h"
 #include "rlgl.h"
-#include <time.h>
 #include <unistd.h>
 
 #if defined(PLATFORM_DESKTOP)
@@ -173,6 +172,7 @@ struct CTowerClimb {
     float reward_fall_row;
     float reward_illegal_move;
     float reward_move_block;
+    int max_episode_steps;
     bool pending_reset;
     bool goal_reached;
     // Celebration timing (for visual effects)
@@ -335,6 +335,7 @@ void compute_observations(CTowerClimb* env) {
 }
 
 void c_reset(CTowerClimb* env) {
+    env->buffer = (Log){0};
     env->rows_cleared = 0;
     env->goal_reached = false;
     env->celebrationStarted = false;
@@ -349,7 +350,7 @@ void c_reset(CTowerClimb* env) {
     // Always use pre-generated maps (ensure at least 1 exists during initialization)
     // printf("num maps: %d\n", env->num_maps);
     if (env->num_maps > 0) {
-        int idx = rand() % env->num_maps;
+        int idx = rand_r(&env->rng) % env->num_maps;
         setPuzzle(env, &env->all_puzzles[idx], &env->all_levels[idx]);
     } else {
         // Emergency fallback: use a simple default level
@@ -807,22 +808,10 @@ void c_step(CTowerClimb* env) {
     env->truncations[0] = 0;
     env->buffer.episode_length += 1.0;
     env->rewards[0] = 0.0;
-    if(env->buffer.episode_length > 60){
-         env->truncations[0] = 1;
-         env->rewards[0] = 0;
-         env->buffer.perf = 0;
-         add_log(env);
-         if (env->client && !env->bannerTriggered) {
-             trigger_banner(env->client, 2); // Timeout = failure
-             env->bannerTriggered = true;
-         }
-         c_reset(env);
-         return;
-    }
     
     // Prevent movement if goal is reached (during celebration)
     if (env->goal_reached) {
-        compute_observations(env);
+        if (env->buffer.episode_length >= env->max_episode_steps) c_reset(env);
         return;
     }
     
@@ -830,24 +819,18 @@ void c_step(CTowerClimb* env) {
     int move_result = applyAction(env->state, env->actions[0], env->level, RL_MODE, env);
     if (move_result == MOVE_ILLEGAL) {
         illegal_move(env);
-        return;
-    }
-    if (move_result == MOVE_DEATH){
+    } else if (move_result == MOVE_DEATH) {
         env->terminals[0] = 1;
         death(env);
         if (env->client && !env->bannerTriggered) {
             trigger_banner(env->client, 2); // Death = failure
             env->bannerTriggered = true;
         }
-        c_reset(env);
-    }
-    
-    // Check for goal state
-    if (isGoal(env->state, env->level)) {
+    } else if (isGoal(env->state, env->level)) { // Check for goal state
         env->terminals[0] = 1;
         env->goal_reached = true;
+        env->buffer.episode_return += 1.0 - env->rewards[0];
         env->rewards[0] = 1.0;
-        env->buffer.episode_return +=1.0;
         env->buffer.perf = 1.0;
         add_log(env);
         if (env->client) {
@@ -856,8 +839,14 @@ void c_step(CTowerClimb* env) {
             env->celebrationStartTime = GetTime();
             env->pending_reset = true; // Mark for delayed reset
             // Banner will be triggered after beam effect completes in render function
-        } else {
-            c_reset(env); // If no client, reset immediately
+        }
+    }
+    if (!env->terminals[0] && env->buffer.episode_length >= env->max_episode_steps) {
+        env->truncations[0] = 1;
+        add_log(env);
+        if (env->client && !env->bannerTriggered) {
+            trigger_banner(env->client, 2); // Timeout = failure
+            env->bannerTriggered = true;
         }
     }
     
@@ -873,6 +862,12 @@ void c_step(CTowerClimb* env) {
     
     // Update observations
     compute_observations(env);
+    if (env->terminals[0] || env->truncations[0]) {
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, OBS_VISION+PLAYER_OBS);
+        }
+        if (!env->celebrationStarted) c_reset(env);
+    }
 }
 
 typedef struct BFSNode {
@@ -1139,7 +1134,7 @@ int verify_level(Level* level, int max_moves, int min_moves){
     return solvable;
 }
 
-void gen_level(Level* lvl, int goal_level) {
+void gen_level(Level* lvl, int goal_level, unsigned int* rng) {
     // Initialize an illegal level in case we need to return early
     int legal_width_size = 8;
     int legal_depth_size = 8;
@@ -1155,7 +1150,7 @@ void gen_level(Level* lvl, int goal_level) {
                 int within_legal_bounds = x>=1 && x < legal_width_size && z >= 1 && z < legal_depth_size && y>=1 && y < goal_level;
                 int allowed_block_placement = within_legal_bounds && (z <= (legal_depth_size - y));
                 if (allowed_block_placement){
-                    int chance = (rand() % 2 ==0) ? 1 : 0;
+                    int chance = (rand_r(rng) % 2 ==0) ? 1 : 0;
                     lvl->map[block_index] = chance;
                     // create spawn point above an existing block
                     if (spawn_created == 0 && y == 2 && lvl->map[block_index - area] == 1){
@@ -1169,7 +1164,7 @@ void gen_level(Level* lvl, int goal_level) {
                      lvl->map[block_index - 1 - area] == 1 || 
                      lvl->map[block_index + 1 - area] == 1)) {
                     // 33% chance to place goal here, unless we're at the last valid position
-                    if (rand() % 3 == 0 || (x == col_max-1 && z == 0)) {
+                    if (rand_r(rng) % 3 == 0 || (x == col_max-1 && z == 0)) {
                         goal_created = 1;
                         goal_index = block_index;
                         lvl->map[goal_index] = 2;
@@ -1192,26 +1187,22 @@ void gen_level(Level* lvl, int goal_level) {
     lvl->spawn_location = spawn_index;
 }
 
-void init_random_level(CTowerClimb* env, int goal_level, int max_moves, int min_moves, int seed) {
-	time_t t;
-    srand((unsigned) time(&t) + seed); // Increment seed for each level
+void init_random_level(CTowerClimb* env, int goal_level, int max_moves, int min_moves) {
     reset_level(env->level);
-    gen_level(env->level, goal_level);
+    gen_level(env->level, goal_level, &env->rng);
     // guarantee a map is created
     while(env->level->spawn_location == 0 || env->level->goal_location == 999 || verify_level(env->level,max_moves, min_moves) == 0){
         reset_level(env->level);
-        gen_level(env->level,goal_level);
+        gen_level(env->level, goal_level, &env->rng);
     }
     levelToPuzzleState(env->level, env->state);
 }
 
-void cy_init_random_level(Level* level, int goal_level, int max_moves, int min_moves, int seed) {
-    time_t t;
-    srand((unsigned) time(&t) + seed); // Increment seed for each level
-    gen_level(level, goal_level);
+void cy_init_random_level(Level* level, int goal_level, int max_moves, int min_moves, unsigned int* rng) {
+    gen_level(level, goal_level, rng);
     // guarantee a map is created
     while(level->spawn_location == 0 || level->goal_location == 999 || verify_level(level,max_moves, min_moves) == 0){
-        gen_level(level, goal_level);
+        gen_level(level, goal_level, rng);
     }
 }
 
@@ -1897,7 +1888,7 @@ static void draw_robot(Client* client, CTowerClimb* env) {
 
 static void draw_ui(Client* client, CTowerClimb* env) {
     // Draw timer (time remaining)
-    float timeRemaining = 60.0f - env->buffer.episode_length;
+    float timeRemaining = env->max_episode_steps - env->buffer.episode_length;
     if (timeRemaining < 0) timeRemaining = 0;
     
     // Timer background

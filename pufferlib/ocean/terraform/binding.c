@@ -1,13 +1,21 @@
 #include "terraform.h"
 
 #define Env Terraform
+#define MY_SEED
 #include "../env_binding.h"
+
+static void my_seed(Env* env, uint64_t seed) {
+    env->rng = seed;
+    if (env->orig_map) {
+        make_map(env);
+    }
+}
 
 static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->size = unpack(kwargs, "size");
     env->num_agents = unpack(kwargs, "num_agents");
     env->reward_scale = unpack(kwargs, "reward_scale");
-    env->reset_frequency = unpack(kwargs, "reset_frequency");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init(env);
     return 0;
 }

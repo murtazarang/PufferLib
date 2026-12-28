@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <string.h>
 #include <math.h>
 #include "raylib.h"
 
@@ -106,18 +107,21 @@ void free_csnake(CSnake* env) {
     free(env->rewards);
 }
 
-void compute_observations(CSnake* env) {
-    for (int i = 0; i < env->num_snakes; i++) {
-        int head_ptr = i*2*env->max_snake_length + 2*env->snake_ptr[i];
-        int r_offset = env->snake[head_ptr] - env->vision;
-        int c_offset = env->snake[head_ptr+1] - env->vision;
-        for (int r = 0; r < 2 * env->vision + 1; r++) {
-            for (int c = 0; c < 2 * env->vision + 1; c++) {
-                env->observations[i*env->obs_size + r*env->window + c] = env->grid[
-                    (r_offset + r)*env->width + c_offset + c];
-            }
+void compute_observation(CSnake* env, int i, char* observations) {
+    int head_ptr = i*2*env->max_snake_length + 2*env->snake_ptr[i];
+    int r_offset = env->snake[head_ptr] - env->vision;
+    int c_offset = env->snake[head_ptr+1] - env->vision;
+    for (int r = 0; r < 2 * env->vision + 1; r++) {
+        for (int c = 0; c < 2 * env->vision + 1; c++) {
+            observations[i*env->obs_size + r*env->window + c] = env->grid[
+                (r_offset + r)*env->width + c_offset + c];
         }
     }
+}
+
+void compute_observations(CSnake* env) {
+    for (int i = 0; i < env->num_snakes; i++)
+        compute_observation(env, i, env->observations);
 }
 
 void delete_snake(CSnake* env, int snake_id) {
@@ -145,8 +149,8 @@ void spawn_snake(CSnake* env, int snake_id) {
     int head_r, head_c, tile, grid_idx;
     delete_snake(env, snake_id);
     do {
-        head_r = rand() % (env->height - 1);
-        head_c = rand() % (env->width - 1);
+        head_r = rand_r(&env->rng) % (env->height - 1);
+        head_c = rand_r(&env->rng) % (env->width - 1);
         grid_idx = head_r*env->width + head_c;
         tile = env->grid[grid_idx];
     } while (tile != EMPTY && tile != CORPSE);
@@ -163,8 +167,8 @@ void spawn_snake(CSnake* env, int snake_id) {
 void spawn_food(CSnake* env) {
     int idx, tile;
     do {
-        int r = rand() % (env->height - 1);
-        int c = rand() % (env->width - 1);
+        int r = rand_r(&env->rng) % (env->height - 1);
+        int c = rand_r(&env->rng) % (env->width - 1);
         idx = r*env->width + c;
         tile = env->grid[idx];
     } while (tile != EMPTY && tile != CORPSE);
@@ -175,10 +179,10 @@ void c_reset(CSnake* env) {
     env->window = 2*env->vision+1;
     env->obs_size = env->window*env->window;
     env->tick = 0;
-    env->log = (Log){0};
     
     for (int i = 0; i < env->num_snakes; i++)
-        env->snake_logs[i] = (Log){0};
+        delete_snake(env, i);
+    memset(env->grid, EMPTY, env->width*env->height);
 
     for (int r = 0; r < env->vision; r++) {
         for (int c = 0; c < env->width; c++)
@@ -240,7 +244,6 @@ void step_snake(CSnake* env, int i) {
         env->snake_logs[i].perf = env->snake_logs[i].score / env->snake_logs[i].episode_length;
         add_log(env, i);
         env->terminals[i] = 1;
-        spawn_snake(env, i);
         return;
     }
 
@@ -289,6 +292,17 @@ void c_step(CSnake* env){
     env->tick++;
     for (int i = 0; i < env->num_snakes; i++)
         step_snake(env, i);
+
+    if (env->final_observations != NULL) {
+        for (int i = 0; i < env->num_snakes; i++) {
+            if (env->terminals[i])
+                compute_observation(env, i, env->final_observations);
+        }
+    }
+    for (int i = 0; i < env->num_snakes; i++) {
+        if (env->terminals[i])
+            spawn_snake(env, i);
+    }
 
     compute_observations(env);
 }

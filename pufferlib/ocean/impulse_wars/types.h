@@ -454,7 +454,7 @@ typedef struct iwEnv {
     uint64_t randState;
     bool needsReset;
 
-    uint16_t episodeLength;
+    int32_t episodeLength;
     Log log;
     droneStats stats[_MAX_DRONES];
 
@@ -478,10 +478,12 @@ typedef struct iwEnv {
 
     pathingInfo *mapPathing;
 
-    uint16_t totalSteps;
+    // max agent steps of a training round, 0 if there is no limit
+    int32_t maxEpisodeSteps;
+    int32_t totalSteps;
     uint16_t totalSuddenDeathSteps;
     // steps left until sudden death
-    uint16_t stepsLeft;
+    int32_t stepsLeft;
     // steps left until the next set of sudden death walls are spawned
     uint16_t suddenDeathSteps;
     // the amount of sudden death walls that have been spawned

@@ -45,10 +45,10 @@ static inline Position pos_move(Position pos, int direction, int distance) {
     return pos;
 }
 
-static inline int rand_range(int min, int max) {
+static inline int rand_range(unsigned int* rng, int min, int max) {
   if (min == max) {
     return min;
   }
 
-  return min + (rand() % (max - min));
+  return min + (rand_r(rng) % (max - min));
 }

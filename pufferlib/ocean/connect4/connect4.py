@@ -16,7 +16,7 @@ class Connect4(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None, report_interval=128,
              buf=None, seed=0):
 
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        self.single_observation_space = gymnasium.spaces.Box(low=-1, high=1,
             shape=(42,), dtype=np.float32)
         self.single_action_space = gymnasium.spaces.Discrete(7)
         self.report_interval = report_interval
@@ -41,7 +41,7 @@ class Connect4(pufferlib.PufferEnv):
         info = []
         if self.tick % self.report_interval == 0:
             log = binding.vec_log(self.c_envs)
-            if log['episode_length'] > 0:
+            if log:
                 info.append(log)
 
         return (self.observations, self.rewards,

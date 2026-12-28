@@ -4,6 +4,7 @@
 
 int demo() {
     CSnake env = {
+        .rng = 42,
         .num_snakes = 256,
         .width = 640,
         .height = 360,
@@ -50,6 +51,7 @@ int demo() {
 
 void test_performance(float test_time) {
     CSnake env = {
+        .rng = 42,
         .num_snakes = 1024,
         .width = 1280,
         .height = 720,

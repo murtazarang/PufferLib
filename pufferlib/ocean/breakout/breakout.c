@@ -23,6 +23,7 @@ void demo() {
         .max_ball_speed = 448,
         .paddle_speed = 620,
         .continuous = 0,
+        .rng = 1,
     };
     allocate(&env);
 
@@ -73,6 +74,7 @@ void test_performance(int timeout) {
         .brick_rows = 5,
         .brick_cols = 10,
         .continuous = 0,
+        .rng = 1,
     };
     allocate(&env);
     c_reset(&env);

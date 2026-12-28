@@ -13,6 +13,8 @@ int main() {
       .reward_food = 1.0f,
       .interactive_food_reward = 5.0f,
       .food_base_spawn_rate = 2e-3,
+      .max_episode_steps = 1001,
+      .rng = time(NULL),
   };
   allocate_ccpr(&env);
   c_reset(&env);

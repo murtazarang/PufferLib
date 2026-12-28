@@ -44,8 +44,8 @@ When an episode ends at a step limit and the task did not end, the row SHALL hav
 - **AND** the crashed agent has `d = 1, t = 0`
 
 #### Scenario: dm_lab task end
-- **WHEN** the dm_lab agent takes the last apple with `e5_a3`, before the episode length
-- **THEN** row 4 has `d = 1, t = 0` (RA-A10)
+- **WHEN** a dm_lab level ends itself with `e5_a3` before the episode length, as `tests/final_reward_test` does on step 10
+- **THEN** row 4 has `d = 1, t = 0` (RA-A10). `seekavoid_arena_01` never ends itself: its last apple reloads the map, so it gives only `t`
 
 #### Scenario: smac win on the limit step
 - **WHEN** a smac team wins map `8m` on step 120, the limit of the map
@@ -119,7 +119,7 @@ The `max_episode_steps` of one env SHALL NOT change the limit of another env in 
 - **THEN** b1 has its limit row after 4 steps, and b2 goes on
 
 ### Requirement: None means no limit
-`max_episode_steps=None` SHALL mean that the env runs with no step limit. Only the creators of atari, terraform, impulse_wars outside its limited mode, griddly and cogames SHALL take `None` with this meaning. Every other limit SHALL be an integer with a real default (VM-S13, VM-D38). The one named case with another meaning is procgen: there `None` selects the timeout of the game (VM-D35).
+`max_episode_steps=None` SHALL mean that the env runs with no step limit. Only the creators of atari, terraform, impulse_wars outside its limited mode, griddly and cogames SHALL take `None` with this meaning. Every other limit SHALL be an integer with a real default (VM-S13, VM-D38). The named cases with another meaning are creators that build many scenarios with different limits: in procgen (VM-D35), smac (`SM-S7`), minigrid, minihack and vizdoom, `None` selects the scenario's own limit.
 
 #### Scenario: terraform without a limit
 - **WHEN** terraform is built with `max_episode_steps=None`

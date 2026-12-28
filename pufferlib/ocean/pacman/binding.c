@@ -11,6 +11,7 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->max_mode_changes = unpack(kwargs, "max_mode_changes");
     env->scatter_mode_length = unpack(kwargs, "scatter_mode_length");
     env->chase_mode_length = unpack(kwargs, "chase_mode_length");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init(env);
     return 0;
 }

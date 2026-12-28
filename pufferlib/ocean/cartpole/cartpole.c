@@ -31,6 +31,8 @@ void demo() {
     net = make_linearlstm(weights, 1, OBSERVATIONS_SIZE, logit_sizes, 1);
     Cartpole env = {0};
     env.continuous = CONTINUOUS;
+    env.max_episode_steps = 200;
+    env.rng = time(NULL);
     allocate(&env);
     c_reset(&env);
     c_render(&env);

@@ -40,7 +40,8 @@ int demo() {
     Enduro env = {
         .num_envs = 1,
         .max_enemies = MAX_ENEMIES,
-        .obs_size = OBSERVATIONS_MAX_SIZE
+        .obs_size = OBSERVATIONS_MAX_SIZE,
+        .rng = time(NULL)
     };
 
     allocate(&env);
@@ -70,7 +71,8 @@ void perftest(float test_time) {
     Enduro env = {
         .num_envs = 1,
         .max_enemies = MAX_ENEMIES,
-        .obs_size = OBSERVATIONS_MAX_SIZE
+        .obs_size = OBSERVATIONS_MAX_SIZE,
+        .rng = time(NULL)
     };
 
     allocate(&env);

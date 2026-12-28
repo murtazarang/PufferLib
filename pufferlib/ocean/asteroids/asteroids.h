@@ -21,8 +21,6 @@ const float ROTATION_SPEED = 0.1f;
 const float ASTEROID_SPEED = 3.0f;
 const int SHOOT_DELAY = 18;
 
-const int MAX_TICK = 3600;
-
 const int DEBUG = 0;
 
 // for render only game over state
@@ -82,19 +80,21 @@ typedef struct {
   int score;
   float episode_return;
   int frameskip;
+  int max_episode_steps;
 } Asteroids;
 
-float random_float(float low, float high) {
-  return low + (high - low) * ((float)rand() / (float)RAND_MAX);
+float random_float(unsigned int *rng, float low, float high) {
+  return low + (high - low) * ((float)rand_r(rng) / (float)RAND_MAX);
 }
 
-void generate_asteroid_shape(Asteroid *as) {
+// rng is a copy: shapes are only drawn and must not advance env->rng
+void generate_asteroid_shape(Asteroid *as, unsigned int rng) {
   as->num_vertices = 8 + (as->radius / 10);
 
   for (int v = 0; v < as->num_vertices; v++) {
     float angle = (2.0f * PI * v) / as->num_vertices;
     float radius_variation =
-        as->radius * (0.7f + 0.6f * random_float(0.0f, 1.0f));
+        as->radius * (0.7f + 0.6f * random_float(&rng, 0.0f, 1.0f));
     as->shape[v].x = cosf(angle) * radius_variation;
     as->shape[v].y = sinf(angle) * radius_variation;
   }
@@ -162,38 +162,38 @@ Vector2 angle_to_vector(float angle) {
 void spawn_asteroids(Asteroids *env) {
   float px, py;
   float angle;
-  if (rand() % 10 == 0) {
-    switch (rand() % 4) {
+  if (rand_r(&env->rng) % 10 == 0) {
+    switch (rand_r(&env->rng) % 4) {
     case 0:
       // left edge
       px = 0;
-      py = rand() % env->size;
-      angle = random_float(-PI / 2, PI / 2);
+      py = rand_r(&env->rng) % env->size;
+      angle = random_float(&env->rng, -PI / 2, PI / 2);
       break;
     case 1:
       // right edge
       px = env->size;
-      py = rand() % env->size;
-      angle = random_float(PI / 2, 3 * PI / 2);
+      py = rand_r(&env->rng) % env->size;
+      angle = random_float(&env->rng, PI / 2, 3 * PI / 2);
       break;
     case 2:
       // top edge
-      px = rand() % env->size;
+      px = rand_r(&env->rng) % env->size;
       py = 0;
-      angle = random_float(PI, 2 * PI);
+      angle = random_float(&env->rng, PI, 2 * PI);
       break;
     default:
       // bottom edge
-      px = rand() % env->size;
+      px = rand_r(&env->rng) % env->size;
       py = env->size;
-      angle = random_float(0, PI);
+      angle = random_float(&env->rng, 0, PI);
       break;
     }
 
     Vector2 direction = angle_to_vector(angle);
     Vector2 start_pos = (Vector2){px, py};
     Asteroid as;
-    switch (rand() % 3) {
+    switch (rand_r(&env->rng) % 3) {
     case 0:
       // small
       as = (Asteroid){start_pos, direction, 10, 100};
@@ -210,7 +210,7 @@ void spawn_asteroids(Asteroids *env) {
     env->asteroid_index = (env->asteroid_index + 1) % MAX_ASTEROIDS;
     env->asteroids[env->asteroid_index] = as;
     if (global_render_flag)
-      generate_asteroid_shape(&env->asteroids[env->asteroid_index]);
+      generate_asteroid_shape(&env->asteroids[env->asteroid_index], env->rng);
   }
 }
 
@@ -225,8 +225,8 @@ void split_asteroid(Asteroids *env, Asteroid *as) {
 
   float original_angle = atan2f(as->velocity.y, as->velocity.x);
 
-  float offset1 = random_float(-PI / 4, PI / 4);
-  float offset2 = random_float(-PI / 4, PI / 4);
+  float offset1 = random_float(&env->rng, -PI / 4, PI / 4);
+  float offset2 = random_float(&env->rng, -PI / 4, PI / 4);
 
   float angle1 = original_angle + offset1;
   float angle2 = original_angle + offset2;
@@ -258,8 +258,8 @@ void split_asteroid(Asteroids *env, Asteroid *as) {
   env->asteroid_index = new_index2;
 
   // Generate shapes for the new asteroids
-  generate_asteroid_shape(as);
-  generate_asteroid_shape(&env->asteroids[new_index1]);
+  generate_asteroid_shape(as, env->rng);
+  generate_asteroid_shape(&env->asteroids[new_index1], env->rng + 1);
 }
 
 void check_particle_asteroid_collision(Asteroids *env) {
@@ -399,6 +399,7 @@ void c_reset(Asteroids *env) {
   env->score = 0;
   env->episode_return = 0;
   env->last_shot = 0;
+  compute_observations(env);
 }
 
 void step_frame(Asteroids *env, int action) {
@@ -465,15 +466,17 @@ void c_step(Asteroids *env) {
   }
 
   env->episode_return += env->rewards[0];
-  if (env->terminals[0] == 1 || env->tick > MAX_TICK) {
-    env->truncations[0] = !env->terminals[0];
-    add_log(env);
-    c_reset(env);
-    return;
-  }
-
   // env->rewards[0] = env->score;
   compute_observations(env);
+  if (env->terminals[0] == 1 || env->tick >= env->max_episode_steps * env->frameskip) {
+    env->truncations[0] = !env->terminals[0];
+    add_log(env);
+    if (env->final_observations) {
+      memcpy(env->final_observations, env->observations,
+             (4 + 5 * MAX_ASTEROIDS) * sizeof(float));
+    }
+    c_reset(env);
+  }
 }
 
 const Color PUFF_RED = (Color){187, 0, 0, 255};

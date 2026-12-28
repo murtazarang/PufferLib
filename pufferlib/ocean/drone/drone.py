@@ -10,14 +10,16 @@ class Drone(pufferlib.PufferEnv):
         num_envs=16,
         num_drones=64,
         max_rings=5,
+        max_episode_steps=1023,
         render_mode=None,
         report_interval=1024,
         buf=None,
         seed=0,
     ):
+        high = np.sqrt(3) if num_drones > 1 else np.sqrt(60**2 + 60**2 + 20**2)
         self.single_observation_space = gymnasium.spaces.Box(
-            low=-1,
-            high=1,
+            low=-high,
+            high=high,
             shape=(26,),
             dtype=np.float32,
         )
@@ -47,6 +49,7 @@ class Drone(pufferlib.PufferEnv):
                 1 + seed*num_envs + i,
                 num_agents=num_drones,
                 max_rings=max_rings,
+                max_episode_steps=max_episode_steps,
             ))
 
         self.c_envs = binding.vectorize(*c_envs)

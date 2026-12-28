@@ -94,6 +94,7 @@ static void my_seed(iwEnv *e, uint64_t seed) {
 }
 
 static int my_init(iwEnv *e, PyObject *args, PyObject *kwargs) {
+    e->maxEpisodeSteps = unpack(kwargs, "max_episode_steps");
     initEnv(
         e,
         (uint8_t)unpack(kwargs, "num_drones"),

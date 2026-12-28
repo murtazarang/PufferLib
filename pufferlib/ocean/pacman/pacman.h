@@ -11,8 +11,6 @@
 
 #define LOG_BUFFER_SIZE 1024
 
-#define MAX_STEPS 10000 // max steps before truncation
-
 #define GHOST_OBSERVATIONS_COUNT 9
 #define PLAYER_OBSERVATIONS_COUNT 11
 #define NUM_GHOSTS 4
@@ -116,6 +114,7 @@ typedef struct PacmanEnv {
         int max_mode_changes;
         int scatter_mode_length;
         int chase_mode_length;
+        int max_episode_steps; // max steps before truncation
 
         float *observations;
         int *actions;
@@ -158,7 +157,7 @@ typedef struct PacmanEnv {
 void add_log(PacmanEnv *env) {
     env->log.score += env->score;
     env->log.episode_return += env->score;
-    env->log.episode_length = env->step_count;
+    env->log.episode_length += env->step_count;
     env->log.n++;
 }
 
@@ -320,7 +319,7 @@ static inline void reset_round(PacmanEnv *env) {
         Ghost *ghost = &env->ghosts[i];
         ghost->pos = ghost->spawn_pos;
         ghost->direction = UP;
-        ghost->start_timeout = rand_range(env->min_start_timeout, env->max_start_timeout);
+        ghost->start_timeout = rand_range(&env->rng, env->min_start_timeout, env->max_start_timeout);
         ghost->frightened = false;
         ghost->return_to_spawn = false;
         ghost->half_move = false;
@@ -333,7 +332,7 @@ static inline void reset_round(PacmanEnv *env) {
     }
 
     if (env->randomize_starting_position) {
-        int player_randomizer = rand() % NUM_DOTS;
+        int player_randomizer = rand_r(&env->rng) % NUM_DOTS;
         env->player_pos = env->possible_spawn_pos[player_randomizer];
     } else {
         env->player_pos = env->player_spawn_pos;
@@ -430,7 +429,7 @@ static inline int ghost_direction(PacmanEnv *env, Ghost *ghost) {
     }
 
     if (ghost->frightened) {
-        int random_index = rand() % option_count;
+        int random_index = rand_r(&env->rng) % option_count;
         return directions[random_index];
     }
 
@@ -565,11 +564,14 @@ void c_step(PacmanEnv *env) {
 
     compute_observations(env);
 
-    if (env->player_caught || env->step_count >= MAX_STEPS || env->remaining_pickups <= 0) {
+    if (env->player_caught || env->step_count >= env->max_episode_steps || env->remaining_pickups <= 0) {
         add_log(env);
 
         env->terminals[0] = env->player_caught || env->remaining_pickups <= 0;
         env->truncations[0] = !env->terminals[0];
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, OBSERVATIONS_COUNT*sizeof(float));
+        }
         c_reset(env);
     }
 }
@@ -648,8 +650,6 @@ Client *make_client(PacmanEnv *env) {
     client->tile_size = 20;
 
     update_interpolation(env);
-
-    srand(time(NULL));
 
     InitWindow(client->tile_size * MAP_WIDTH, client->tile_size * MAP_HEIGHT + PX_PADDING_TOP,
                "PufferLib Pacman");

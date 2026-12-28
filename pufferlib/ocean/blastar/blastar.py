@@ -6,7 +6,7 @@ from pufferlib.ocean.blastar import binding
 class Blastar(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None, buf=None, seed=0):
         self.single_observation_space = gymnasium.spaces.Box(
-            low=0, high=1, shape=(10,), dtype=np.float32
+            low=-30/640, high=642/640, shape=(10,), dtype=np.float32
         )
         self.single_action_space = gymnasium.spaces.Discrete(6)
         self.render_mode = render_mode

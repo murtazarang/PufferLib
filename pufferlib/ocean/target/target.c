@@ -27,7 +27,8 @@ int main() {
         .width = 1080,
         .height = 720,
         .num_agents = num_agents,
-        .num_goals = num_goals 
+        .num_goals = num_goals,
+        .rng = 1
     };
     init(&env);
 

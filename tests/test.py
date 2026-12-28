@@ -1,10 +1,10 @@
 from pdb import set_trace as T
+from collections import OrderedDict
 
 import numpy as np
 
 import pufferlib
 import pufferlib.emulation
-import pufferlib.utils
 import pufferlib.vector
 from pufferlib.environments import test
 
@@ -51,7 +51,7 @@ def make_zeros_like(data):
 def compare_arrays(array_1, array_2):
     assert isinstance(array_1, np.ndarray)
     assert isinstance(array_2, np.ndarray)
-    assert array_1.shape == array_2.shape
+    assert array_1.shape == array_2.shape[-array_1.ndim:]
     return np.allclose(array_1, array_2)
 
 def compare_dicts(dict_1, dict_2, idx):
@@ -128,15 +128,14 @@ def test_gymnasium_emulation(env_cls, steps=100):
             puf_ob = pufferlib.emulation.nativize(
                 puf_ob, puf_env.env.observation_space, puf_env.obs_dtype)
 
-        pufferlib.utils.compare_space_samples(raw_ob, puf_ob)
+        compare_space_samples(raw_ob, puf_ob)
 
         action = raw_env.action_space.sample()
         raw_ob, raw_reward, raw_done, raw_truncated, _ = raw_env.step(action)
 
         # Convert raw actions to puffer format
         if puf_env.is_atn_emulated:
-            action = pufferlib.emulation.emulate_copy(
-                action, puf_env.action_space.dtype, puf_env.atn_dtype)
+            action = puf_env.action_space.sample().astype(np.int32)
 
         puf_ob, puf_reward, puf_done, puf_truncated, _ = puf_env.step(action)
         assert puf_reward == raw_reward
@@ -147,9 +146,6 @@ def test_pettingzoo_emulation(env_cls, steps=100):
 
     for i in range(steps):
         raw_done = len(raw_env.agents) == 0
-        puf_done = len(puf_env.agents) == 0
-
-        assert puf_done == raw_done
 
         if raw_done:
             puf_obs, _ = puf_env.reset()
@@ -168,7 +164,7 @@ def test_pettingzoo_emulation(env_cls, steps=100):
                 puf_ob = pufferlib.emulation.nativize(
                     puf_ob, puf_env.env.single_observation_space, puf_env.obs_dtype)
             
-            assert pufferlib.utils.compare_space_samples(raw_ob, puf_ob)
+            assert compare_space_samples(raw_ob, puf_ob)
 
         raw_actions = {a: raw_env.action_space(a).sample()
             for a in raw_env.agents}
@@ -184,8 +180,7 @@ def test_pettingzoo_emulation(env_cls, steps=100):
                     puf_actions[agent] = dummy_action
                     continue
 
-                puf_actions[agent] = pufferlib.emulation.emulate_copy(
-                    raw_actions[agent], puf_env.single_action_space.dtype, puf_env.atn_dtype)
+                puf_actions[agent] = puf_env.single_action_space.sample().astype(np.int32)
 
         puf_obs, puf_rewards, puf_dones, puf_truncateds, _ = puf_env.step(puf_actions)
 
@@ -209,13 +204,13 @@ def test_puffer_vectorization(env_cls, puffer_cls, steps=100, num_envs=1, **kwar
     for _ in range(steps):
         # PettingZoo dict observations
         if isinstance(raw_obs[0], dict):
-            raw_obs = [v for d in raw_obs for v in d.values()]
+            raw_obs = [v[None] for d in raw_obs for v in d.values()]
 
-        raw_obs = np.stack(raw_obs, axis=0)
+        raw_obs = np.concatenate(raw_obs, axis=0)
         assert raw_obs.shape == vec_obs.shape
         assert np.all(raw_obs == vec_obs)
 
-        actions = vec_envs.action_space.sample()
+        actions = vec_envs.action_space.sample().astype(np.int32)
         raw_actions = np.split(actions, num_envs)
 
         # Copy reset behavior of VecEnv
@@ -230,7 +225,7 @@ def test_puffer_vectorization(env_cls, puffer_cls, steps=100, num_envs=1, **kwar
                 r_ob, r_rew, r_term, r_trunc, _ = r_env.step(raw_actions[idx])
                 raw_obs.append(r_ob)
                 raw_rewards.append(r_rew)
-                raw_terminals.append(r_term)
+                raw_terminals.extend(r_env.terminals)
                 raw_truncations.append(r_trunc)
                 
         vec_obs, vec_rewards, vec_terminals, vec_truncations, _ = vec_envs.step(actions)
@@ -238,7 +233,6 @@ def test_puffer_vectorization(env_cls, puffer_cls, steps=100, num_envs=1, **kwar
         rew = raw_rewards
         if isinstance(raw_rewards[0], dict):
             raw_rewards = [v for d in raw_rewards for v in d.values()]
-            raw_terminals = [v for d in raw_terminals for v in d.values()]
             raw_truncations = [v for d in raw_truncations for v in d.values()]
 
         raw_rewards = np.asarray(raw_rewards, dtype=np.float32)

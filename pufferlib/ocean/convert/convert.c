@@ -8,6 +8,7 @@ int main() {
         .num_agents = 1024,
         .num_factories = 32,
         .num_resources = 8,
+        .rng = 1,
     };
     init(&env);
 

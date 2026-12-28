@@ -120,7 +120,7 @@ def emulate_observation_space(space):
         return space, emulated_dtype
 
     leaves = flatten_space(space)
-    dtypes = [e.dtype for e in leaves]
+    dtypes = [dtype_from_space(e).base for e in leaves]
     if dtypes.count(dtypes[0]) == len(dtypes):
         dtype = dtypes[0]
     else:
@@ -563,46 +563,79 @@ def _seed_and_reset(env, seed):
 
     return obs, info
 
+def gymnax_space_to_gym_space(space):
+    if hasattr(space, 'number_of_dims_per_distribution'):
+        return gymnasium.spaces.MultiDiscrete(np.asarray(space.number_of_dims_per_distribution))
+    if hasattr(space, 'n'):
+        return gymnasium.spaces.Discrete(space.n)
+
+    return gymnasium.spaces.Box(np.full(space.shape, space.low, space.dtype),
+        np.full(space.shape, space.high, space.dtype), dtype=space.dtype)
+
 class GymnaxPufferEnv(pufferlib.PufferEnv):
-    def __init__(self, env, env_params, num_envs=1, buf=None):
-        from gymnax.spaces import gymnax_space_to_gym_space
+    def __init__(self, env, env_params, num_envs=1, buf=None, seed=0):
+        import jax
 
-        gymnax_obs_space = env.observation_space(env_params)
-        self.single_observation_space = gymnax_space_to_gym_space(gymnax_obs_space)
-
-        gymnax_act_space = env.action_space(env_params)
-        self.single_action_space = gymnax_space_to_gym_space(gymnax_act_space)
-
+        self.single_observation_space = gymnax_space_to_gym_space(env.observation_space(env_params))
+        self.single_action_space = gymnax_space_to_gym_space(env.action_space(env_params))
         self.num_agents = num_envs
 
         super().__init__(buf)
-        self.env_params = env_params
-        self.env = env
+        no_limit = env_params.replace(max_timesteps=2**31 - 1)
 
-        import jax
-        self.reset_fn = jax.jit(jax.vmap(env.reset, in_axes=(0, None)))
-        self.step_fn = jax.jit(jax.vmap(env.step, in_axes=(0, 0, 0, None)))
-        self.rng = jax.random.PRNGKey(0)
+        def reset(key):
+            key, k_reset = jax.random.split(key)
+            return key, *env.reset(k_reset, env_params)
 
-    def reset(self, rng, params=None):
-        import jax
-        self.rng, _rng = jax.random.split(self.rng)
-        self.rngs = jax.random.split(_rng, self.num_agents)
-        obs, self.state = self.reset_fn(self.rngs, params)
-        from torch.utils import dlpack as torch_dlpack
-        self.observations = torch_dlpack.from_dlpack(jax.dlpack.to_dlpack(obs))
+        def step(key, state, action):
+            key, k_step, k_reset = jax.random.split(key, 3)
+            o_st, s_st, reward, term, info = env.step(k_step, state, action, no_limit)
+            trunc = (s_st.timestep >= env_params.max_timesteps) & ~term
+            done = term | trunc
+            o_re, s_re = env.reset(k_reset, env_params)
+            state = jax.tree.map(lambda x, y: jax.lax.select(done, x, y), s_re, s_st)
+            obs = jax.lax.select(done, o_re, o_st)
+            return key, obs, state, reward, term, trunc, o_st, info
+
+        self.key_fn = jax.vmap(jax.random.PRNGKey)
+        self.reset_fn = jax.jit(jax.vmap(reset))
+        self.step_fn = jax.jit(jax.vmap(step))
+        self.seed(seed)
+
+    def seed(self, seed):
+        self.keys = self.key_fn(1 + seed*self.num_agents + np.arange(self.num_agents))
+
+    def reset(self, seed=None):
+        if seed is not None:
+            self.seed(seed)
+
+        self.keys, obs, self.state = self.reset_fn(self.keys)
+        self.observations[:] = np.asarray(obs)
+        self.episode_returns = np.zeros(self.num_agents, dtype=np.float32)
+        self.episode_lengths = np.zeros(self.num_agents, dtype=np.int32)
         return self.observations, []
 
-    def step(self, action):
-        import jax
-        #self.rng, _rng = jax.random.split(self.rng)
-        #rngs = jax.random.split(_rng, self.num_agents)
-        obs, self.state, reward, done, info = self.step_fn(self.rngs, self.state, action, self.env_params)
+    def step(self, actions):
+        (self.keys, obs, self.state, rewards, terminals, truncations,
+            final_obs, info) = self.step_fn(self.keys, self.state, actions)
+        self.observations[:] = np.asarray(obs)
+        self.rewards[:] = np.asarray(rewards)
+        self.terminals[:] = np.asarray(terminals)
+        self.truncations[:] = np.asarray(truncations)
+        self.episode_returns += self.rewards
+        self.episode_lengths += 1
 
-        # Convert JAX array to DLPack, then to PyTorch tensor
-        from torch.utils import dlpack as torch_dlpack
-        self.observations = torch_dlpack.from_dlpack(jax.dlpack.to_dlpack(obs))
-        self.rewards = np.asarray(reward)
-        self.terminals = np.asarray(done)
-        infos = [{k: v.mean().item() for k, v in info.items()}]
-        return self.observations, self.rewards, self.terminals, self.terminals, infos
+        infos = []
+        ended = np.flatnonzero(self.terminals | self.truncations)
+        if len(ended) > 0:
+            if self.final_observations is not None:
+                self.final_observations[ended] = np.asarray(final_obs)[ended]
+
+            info = {k: np.asarray(v) for k, v in info.items()}
+            info['episode_return'] = self.episode_returns
+            info['episode_length'] = self.episode_lengths
+            infos = [{k: v[i].item() for k, v in info.items()} for i in ended]
+            self.episode_returns[ended] = 0
+            self.episode_lengths[ended] = 0
+
+        return self.observations, self.rewards, self.terminals, self.truncations, infos

@@ -16,6 +16,8 @@ void demo() {
         .max_mode_changes = 6,
         .scatter_mode_length = 700,
         .chase_mode_length = 70,
+        .max_episode_steps = 10000,
+        .rng = time(NULL),
     };
     allocate(&env);
     c_reset(&env);
@@ -55,7 +57,7 @@ void demo() {
 
 void performance_test() {
     long test_time = 10;
-    PacmanEnv env = {};
+    PacmanEnv env = {.max_episode_steps = 10000, .rng = 1};
     allocate(&env);
     c_reset(&env);
 

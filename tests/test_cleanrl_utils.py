@@ -4,29 +4,9 @@ import numpy as np
 import torch
 from torch.distributions import Categorical
 
-import gym
+import gymnasium
 
-import pufferlib
-import pufferlib.models
-import pufferlib.cleanrl
-import pufferlib.environments.classic_control
-import pufferlib.vectorization
-
-
-def test_cleanrl_utils():
-    envs = pufferlib.vectorization.Serial(
-        env_creator=pufferlib.environments.classic_control.env_creator('cartpole'),
-        num_envs=4, envs_per_worker=2
-    )
- 
-    obs, info, _, _ = envs.reset()
-
-    policy = pufferlib.models.Default(envs.driver_env)
-    policy = pufferlib.models.LSTMWrapper(envs.driver_env, policy)
-    policy = pufferlib.cleanrl.RecurrentPolicy(policy)
-
-    obs = torch.tensor(obs).unsqueeze(1).float()
-    actions = policy.get_action_and_value(obs)
+import pufferlib.pytorch
 
 def shape_check(a1, l1, e1, a2, l2, e2):
     assert a1.shape == a2.shape
@@ -36,25 +16,25 @@ def shape_check(a1, l1, e1, a2, l2, e2):
 def test_sample_logits():
     batch = 8
 
-    d = gym.spaces.Discrete(5)
+    d = gymnasium.spaces.Discrete(5)
     d_logits = torch.randn(batch, 5)
     d_action = torch.tensor([d.sample() for _ in range(batch)])
 
     nvec = [3, 7, 4]
-    md = gym.spaces.MultiDiscrete(nvec)
+    md = gymnasium.spaces.MultiDiscrete(nvec)
     md_logits = [torch.rand(batch, n) for n in nvec]
     md_action = torch.tensor(np.array([md.sample() for _ in range(batch)]))
 
-    a1, l1, e1 = pufferlib.cleanrl.sample_logits(d_logits)
+    a1, l1, e1 = pufferlib.pytorch.sample_logits(d_logits)
     a2, l2, e2 = correct_sample_logits(d_logits)
     shape_check(a1, l1, e1, a2, l2, e2)
 
-    a1, l1, e1 = pufferlib.cleanrl.sample_logits(d_logits, action=d_action)
+    a1, l1, e1 = pufferlib.pytorch.sample_logits(d_logits, action=d_action)
     a2, l2, e2 = correct_sample_logits(d_logits, d_action)
     shape_check(a1, l1, e1, a2, l2, e2)
 
-    a1, l1, e1 = pufferlib.cleanrl.sample_logits(md_logits)
-    a2, l2, e2 = pufferlib.cleanrl.sample_logits(md_logits, action=md_action)
+    a1, l1, e1 = pufferlib.pytorch.sample_logits(md_logits)
+    a2, l2, e2 = pufferlib.pytorch.sample_logits(md_logits, action=md_action)
     shape_check(a1, l1, e1, a2, l2, e2)
 
 def correct_sample_logits(logits, action=None):
@@ -83,5 +63,4 @@ def correct_sample_logits(logits, action=None):
 
  
 if __name__ == '__main__':
-    test_cleanrl_utils()
-    #test_sample_logits()
+    test_sample_logits()

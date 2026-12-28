@@ -78,14 +78,14 @@ void update_goals(Target* env) {
             if (dist > 32) {
                 continue;
             }
-            goal->x = rand() % env->width;
-            goal->y = rand() % env->height;
+            goal->x = rand_r(&env->rng) % env->width;
+            goal->y = rand_r(&env->rng) % env->height;
+            env->log.episode_return += 1.0f - env->rewards[a];
             env->rewards[a] = 1.0f;
             env->log.perf += 1.0f;
             env->log.score += 1.0f;
             env->log.episode_length += agent->ticks_since_reward;
             agent->ticks_since_reward = 0;
-            env->log.episode_return += 1.0f;
             env->log.n++;
         }
     }
@@ -120,13 +120,15 @@ void compute_observations(Target* env) {
 // Required function
 void c_reset(Target* env) {
     for (int i=0; i<env->num_agents; i++) {
-        env->agents[i].x = rand() % env->width;
-        env->agents[i].y = rand() % env->height;
+        env->agents[i].x = rand_r(&env->rng) % env->width;
+        env->agents[i].y = rand_r(&env->rng) % env->height;
+        env->agents[i].heading = 0;
+        env->agents[i].speed = 0;
         env->agents[i].ticks_since_reward = 0;
     }
     for (int i=0; i<env->num_goals; i++) {
-        env->goals[i].x = rand() % env->width;
-        env->goals[i].y = rand() % env->height;
+        env->goals[i].x = rand_r(&env->rng) % env->width;
+        env->goals[i].y = rand_r(&env->rng) % env->height;
     }
     compute_observations(env);
 }
@@ -160,8 +162,8 @@ void c_step(Target* env) {
         agent->y = clip(agent->y, 0, env->height);
 
         if (agent->ticks_since_reward % 512 == 0) {
-            env->agents[i].x = rand() % env->width;
-            env->agents[i].y = rand() % env->height;
+            env->agents[i].x = rand_r(&env->rng) % env->width;
+            env->agents[i].y = rand_r(&env->rng) % env->height;
         }
     }
     update_goals(env);

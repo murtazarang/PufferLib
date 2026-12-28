@@ -1,4 +1,5 @@
 from pdb import set_trace as T
+import multiprocessing
 import numpy as np
 
 import gymnasium as gym
@@ -9,64 +10,71 @@ import pufferlib.emulation
 import pufferlib.environments
 
 
-def env_creator(name='Airstriker-Genesis'):
+def env_creator(name='Airstriker-Genesis-v0'):
     return functools.partial(make, name)
 
-def make(name='Airstriker-Genesis', framestack=4, buf=None):
-    '''Atari creation function with default CleanRL preprocessing based on Stable Baselines3 wrappers'''
-    retro = pufferlib.environments.try_import('retro', 'stable-retro')
+def make(name='Airstriker-Genesis-v0', framestack=4, buf=None, seed=0):
+    '''Stable Retro creation function with Atari-style preprocessing'''
+    pufferlib.environments.try_import('stable_retro', 'stable-retro')
 
-    from stable_baselines3.common.atari_wrappers import (
-        ClipRewardEnv,
-        EpisodicLifeEnv,
-        FireResetEnv,
-        MaxAndSkipEnv,
-    )
-    with pufferlib.utils.Suppress():
-        env = retro.make(name)
-
+    env = RetroSubprocessEnv(name)
     env = gym.wrappers.RecordEpisodeStatistics(env)
-    env = MaxAndSkipEnv(env, skip=4)
-    env = ClipRewardEnv(env)
     env = gym.wrappers.ResizeObservation(env, (84, 84))
-    env = gym.wrappers.GrayScaleObservation(env)
-    env = gym.wrappers.FrameStack(env, framestack)
-    return pufferlib.emulation.GymnasiumPufferEnv(
-        env=env, postprocessor_cls=AtariFeaturizer, buf=buf)
+    env = gym.wrappers.GrayscaleObservation(env)
+    env = gym.wrappers.FrameStackObservation(env, framestack)
+    return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
 
-class AtariFeaturizer(pufferlib.emulation.Postprocessor):
-    def reset(self, obs):
-        self.epoch_return = 0
-        self.epoch_length = 0
-        self.done = False
+class RetroSubprocessEnv(gym.Env):
+    '''Stable Retro allows one emulator per process'''
+    render_mode = 'rgb_array'
 
-    #@property
-    #def observation_space(self):
-    #    return gym.spaces.Box(0, 255, (1, 84, 84), dtype=np.uint8)
+    def __init__(self, name, frameskip=4):
+        ctx = multiprocessing.get_context('spawn')
+        self.pipe, child_pipe = ctx.Pipe()
+        self.process = ctx.Process(target=_retro_process,
+            args=(child_pipe, name, frameskip), daemon=True)
+        self.process.start()
+        child_pipe.close()
+        self.observation_space, self.action_space = self.pipe.recv()
 
-    def observation(self, obs):
-        return np.array(obs)
-        return np.array(obs[1], dtype=np.float32)
+    def _call(self, name, arg=None):
+        self.pipe.send((name, arg))
+        return self.pipe.recv()
 
-    def reward_done_truncated_info(self, reward, done, truncated, info):
-        return reward, done, truncated, info
-        if 'lives' in info:
-            if info['lives'] == 0 and done:
-                info['return'] = info['episode']['r']
-                info['length'] = info['episode']['l']
-                info['time'] = info['episode']['t']
-                return reward, True, info
-            return reward, False, info
+    def reset(self, seed=None, options=None):
+        return self._call('reset', seed)
 
-        if self.done:
-            return reward, done, info
+    def step(self, action):
+        return self._call('step', action)
 
-        if done:
-            info['return'] = self.epoch_return
-            info['length'] = self.epoch_length
-            self.done = True
+    def render(self):
+        return self._call('render')
+
+    def close(self):
+        self.pipe.send(('close', None))
+        self.process.join()
+
+def _retro_process(pipe, name, frameskip):
+    import stable_retro
+    env = stable_retro.make(name, render_mode='rgb_array',
+        use_restricted_actions=stable_retro.Actions.DISCRETE)
+    pipe.send((env.observation_space, env.action_space))
+    while True:
+        call, arg = pipe.recv()
+        if call == 'reset':
+            pipe.send(env.reset(seed=arg))
+        elif call == 'step':
+            frames, total_reward = [], 0
+            for _ in range(frameskip):
+                ob, reward, done, truncated, info = env.step(arg)
+                frames.append(ob)
+                total_reward += reward
+                if done:
+                    break
+
+            pipe.send((np.max(frames[-2:], axis=0), total_reward, done, truncated, info))
+        elif call == 'render':
+            pipe.send(env.render())
         else:
-            self.epoch_length += 1
-            self.epoch_return += reward
-
-        return reward, done, info
+            env.close()
+            break

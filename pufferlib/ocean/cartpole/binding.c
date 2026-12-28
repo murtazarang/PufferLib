@@ -10,6 +10,7 @@ static int my_init(Env* env, PyObject* args, PyObject* kwargs) {
     env->force_mag = unpack(kwargs, "force_mag");
     env->tau = unpack(kwargs, "dt");
     env->continuous = unpack(kwargs, "continuous");
+    env->max_episode_steps = unpack(kwargs, "max_episode_steps");
     init(env);
     return 0;
 }

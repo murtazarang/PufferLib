@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <string.h>
 #include "raylib.h"
 
 #define WIN_CONDITION 4
@@ -74,7 +75,7 @@ void add_log(CConnect4* env) {
     env->log.perf += (float)(env->rewards[0] == PLAYER_WIN);
     env->log.score += env->rewards[0];
     env->log.episode_return += env->rewards[0];
-    env->log.episode_length += env->log.episode_length;
+    env->log.episode_length += env->tick;
     env->log.n += 1;
 }
 
@@ -109,7 +110,7 @@ uint64_t play(int column, uint64_t mask,  uint64_t other_pieces) {
 
 // A full board has this specifc value
 bool draw(uint64_t mask) {
-    return mask == 4432406249472;
+    return mask == 279258638311359;
 }
 
 // Determine if 'pieces' contains at least one line of connected pieces.
@@ -209,7 +210,7 @@ int compute_env_move(CConnect4* env) {
         }
     }
     //printf("Values: %f, %f, %f, %f, %f, %f, %f\n", values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
-    int best_tie = rand() % num_ties;
+    int best_tie = rand_r(&env->rng) % num_ties;
     for (uint64_t column = 0; column < 7; column ++) {
         if (values[column] == best_value) {
             if (best_tie == 0) {
@@ -248,8 +249,7 @@ void compute_observation(CConnect4* env) {
 }
 
 void c_reset(CConnect4* env) {
-    env->log = (Log){0};
-    env->terminals[0] = NOT_DONE;
+    env->tick = 0;
     env->player_pieces = 0;
     env->env_pieces = 0;
     for (int i = 0; i < 42; i ++) {
@@ -261,17 +261,17 @@ void finish_game(CConnect4* env, float reward) {
     env->rewards[0] = reward;
     env->terminals[0] = DONE;
     add_log(env);
-    compute_observation(env);
+    if (env->final_observations != NULL) {
+        compute_observation(env);
+        memcpy(env->final_observations, env->observations, 42*sizeof(float));
+    }
+    c_reset(env);
 }
 
 void c_step(CConnect4* env) {
-    env->log.episode_length += 1;
+    env->tick += 1;
     env->rewards[0] = 0.0;
-
-    if (env->terminals[0] == DONE) {
-        c_reset(env);
-        return;
-    }
+    env->terminals[0] = NOT_DONE;
 
     // Player action (PLAYER_WIN)
     uint64_t column = env->actions[0];
@@ -298,6 +298,11 @@ void c_step(CConnect4* env) {
     env->env_pieces = play(column, piece_mask, env->player_pieces);
     if (won(env->env_pieces)) {
         finish_game(env, ENV_WIN);
+        return;
+    }
+
+    if (draw(env->player_pieces | env->env_pieces)) {
+        finish_game(env, DRAW_VALUE);
         return;
     }
 

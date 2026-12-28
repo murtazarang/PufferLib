@@ -1,27 +1,24 @@
 from pdb import set_trace as T
-import numpy as np
 
 from open_spiel.python.algorithms import mcts
 
 import pufferlib
 from pufferlib.environments.open_spiel.utils import (
-    solve_chance_nodes,
-    get_obs_and_infos,
+    new_game,
+    act,
+    get_obs,
     observation_space,
     action_space,
-    init,
+    init as base_init,
     render,
     close,
 )
 
 
-def create_bots(state, seed):
-    assert seed is not None, 'seed must be set'
-    rnd_state = np.random.RandomState(seed)
-
+def create_bots(state):
     evaluator = mcts.RandomRolloutEvaluator(
         n_rollouts=state.n_rollouts,
-        random_state=rnd_state
+        random_state=state.rng
     )
 
     return [mcts.MCTSBot(
@@ -29,52 +26,48 @@ def create_bots(state, seed):
         uct_c=2,
         max_simulations=a,
         evaluator=evaluator,
-        random_state=rnd_state, 
+        random_state=state.rng,
         child_selection_fn=mcts.SearchNode.puct_value,
         solve=True,
     ) for a in range(state.min_simulations, state.max_simulations + 1)]
     
+def init(state, **kwargs):
+    base_init(state, **kwargs)
+    state.all_bots = create_bots(state)
+
 def reset(state, seed = None, options = None):
-    state.state = state.env.new_initial_state()
+    if seed is not None:
+        state.rng.seed(seed)
 
-    if not state.has_reset:
-        state.has_reset = True
-        state.seed_value = seed
-        np.random.seed(seed)
-        state.all_bots = create_bots(state, seed)
+    new_game(state)
+    state.bot = state.rng.choice(state.all_bots)
 
-    state.bot = np.random.choice(state.all_bots)
+    if state.rng.rand() < 0.5:
+        act(state, state.bot.step(state.state))
 
-    if np.random.rand() < 0.5:
-        bot_atn = state.bot.step(state.state)
-        state.state.apply_action(bot_atn)
-    
-    obs, infos = get_obs_and_infos(state)
-    player = state.state.current_player()
-    return obs[player], infos[player]
+    return get_obs(state, state.state.current_player()), {}
 
 def step(state, action):
     player = state.state.current_player()
-    solve_chance_nodes(state)
-    state.state.apply_action(action)
 
-    # Take other move with a bot
-    if not state.state.is_terminal():
-        bot_atn = state.bot.step(state.state)
-        solve_chance_nodes(state)
-        state.state.apply_action(bot_atn)
+    if action in state.state.legal_actions():
+        act(state, action)
+
+        # Take other move with a bot
+        if not state.state.is_terminal():
+            act(state, state.bot.step(state.state))
 
     # Now that we have applied all actions, get the next obs.
-    obs, all_infos = get_obs_and_infos(state)
+    obs = get_obs(state, player)
     reward = state.state.returns()[player]
-    info = all_infos[player]
+    info = {}
 
     # Are we done?
     terminated = state.state.is_terminal()
     if terminated:
         info['win_mcts'] = int(reward==1)
 
-    return obs[player], reward, terminated, False, info
+    return obs, reward, terminated, False, info
 
 class OpenSpielGymnasiumEnvironment:
     __init__ = init

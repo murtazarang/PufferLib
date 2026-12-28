@@ -6,7 +6,7 @@ from pufferlib.ocean.checkers import binding
 
 class Checkers(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None, log_interval=128, size=8, buf=None, seed=0):
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        self.single_observation_space = gymnasium.spaces.Box(low=0, high=4,
             shape=(size*size,), dtype=np.uint8)
         num_move_types = 8  # Move types are: NW, NE, SW, SE, 2*NW, 2*NE, 2*SW, 2*SE,
         action_space_size = size * size * num_move_types

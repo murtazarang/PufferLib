@@ -8,7 +8,7 @@ from pufferlib.ocean.onestateworld import binding
 
 class World(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, render_mode=None, log_interval=128, 
-                 mean_left=0.1, mean_right=1, var_right=5, buf=None, seed=0):
+                 mean_left=0.1, mean_right=1, var_right=5, max_episode_steps=1000, buf=None, seed=0):
         self.single_observation_space = gymnasium.spaces.Box(low=0, high=0,
             shape=(1,), dtype=np.uint8)
         self.single_action_space = gymnasium.spaces.Discrete(2)
@@ -20,7 +20,8 @@ class World(pufferlib.PufferEnv):
         self.c_envs = binding.vec_init(self.observations, self.actions, self.rewards,
             self.terminals, self.truncations, self.masks, self.final_observations,
             num_envs, seed,
-            mean_left=mean_left, mean_right=mean_right, var_right=var_right
+            mean_left=mean_left, mean_right=mean_right, var_right=var_right,
+            max_episode_steps=max_episode_steps
         )
  
     def reset(self, seed=None):

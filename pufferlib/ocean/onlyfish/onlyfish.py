@@ -8,7 +8,7 @@ from pufferlib.ocean.onlyfish import binding
 
 class OnlyFish(pufferlib.PufferEnv):
     def __init__(self, num_envs=1, num_agents=8, render_mode=None, log_interval=128, buf=None, seed=0):
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        self.single_observation_space = gymnasium.spaces.Box(low=-1, high=1,
             shape=(21,), dtype=np.float32)
         self.single_action_space = gymnasium.spaces.MultiDiscrete([9, 5])
         self.render_mode = render_mode

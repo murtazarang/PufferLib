@@ -97,6 +97,7 @@ struct CGo {
     float reward_player_capture;
     float reward_opponent_capture;
     float tick;
+    float episode_return;
 };
 
 void add_log(CGo* env) {
@@ -114,10 +115,10 @@ void add_log(CGo* env) {
         win_value = 0.0; // Tie
     }
 
-    env->log.perf = (env->log.perf * env->log.n + win_value) / (env->log.n + 1.0);
+    env->log.perf += win_value;
     
     env->log.score += env->score;
-    env->log.episode_return += env->rewards[0];
+    env->log.episode_return += env->episode_return;
     env->log.n += 1.0;
 }
 
@@ -341,10 +342,8 @@ void capture_group(CGo* env, int* board, int root, int* affected_groups, int* af
         env->capture_count[capturing_player - 1]++;  // Update capturing player's count
 	if(capturing_player-1 == 0){
 		env->rewards[0] += env->reward_player_capture;
-		env->log.episode_return += env->reward_player_capture;
 	} else{
 		env->rewards[0] += env->reward_opponent_capture;
-		env->log.episode_return += env->reward_opponent_capture;
 	}
         int x = pos % (env->grid_size);
         int y = pos / (env->grid_size);
@@ -513,7 +512,7 @@ void enemy_random_move(CGo* env){
     }
     // Shuffle the positions
     for(int i = count - 1; i > 0; i--){
-        int j = rand() % (i + 1);
+        int j = rand_r(&env->rng) % (i + 1);
         int temp = positions[i];
         positions[i] = positions[j];
         positions[j] = temp;
@@ -628,6 +627,7 @@ void enemy_greedy_easy(CGo* env){
 
 void c_reset(CGo* env) {
     env->tick = 0;
+    env->episode_return = 0;
     // We don't reset the log struct - leave it accumulating like in Pong
     env->score = 0;
     for (int i = 0; i < (env->grid_size)*(env->grid_size); i++) {
@@ -658,7 +658,12 @@ void end_game(CGo* env){
     else {
         env->rewards[0] = 0.0;
     }
+    env->episode_return += env->rewards[0];
     add_log(env);
+    compute_observations(env);
+    if (env->final_observations) {
+        memcpy(env->final_observations, env->observations, (env->grid_size*env->grid_size*2 + 2)*sizeof(float));
+    }
     c_reset(env);
 }
 
@@ -670,50 +675,36 @@ void c_step(CGo* env) {
     int action = (int)env->actions[0];
     // useful for training , can prob be a hyper param. Recommend to increase with larger board size
     float max_moves = 3 * env->grid_size * env->grid_size;
-    if (env->tick > max_moves) {
-         env->truncations[0] = 1;
-         end_game(env);
-         compute_observations(env);
-         return;
-    }
     if(action == NOOP){
         env->rewards[0] = env->reward_move_pass;
-        env->log.episode_return += env->reward_move_pass;
         enemy_greedy_hard(env);
-        if (env->terminals[0] == 1) {
-            end_game(env);
-            return;
-        }
-        compute_observations(env);
-        return;
-    }
-    if (action >= MOVE_MIN && action <= (env->grid_size)*(env->grid_size)) {
+    } else if (action >= MOVE_MIN && action <= (env->grid_size)*(env->grid_size)) {
         memcpy(env->previous_board_state, env->board_states, sizeof(int) * (env->grid_size) * (env->grid_size));
         if(make_move(env, action-1, 1)) {
             env->moves_made++;
             env->rewards[0] = env->reward_move_valid;
-            env->log.episode_return += env->reward_move_valid;
             enemy_greedy_hard(env);
 
         } else {
             env->rewards[0] = env->reward_move_invalid;
-            env->log.episode_return += env->reward_move_invalid;
         }
-        compute_observations(env);
+        if(env->rewards[0] > 1){
+            env->rewards[0] = 1;
+        }
+        if(env->rewards[0] < -1){
+            env->rewards[0] = -1;
+        }
     }
 
-    if(env->rewards[0] > 1){
-	    env->rewards[0] = 1;
-    } 
-    if(env->rewards[0] < -1){
-	    env->rewards[0] = -1;
+    if (env->terminals[0] == 0 && env->tick > max_moves) {
+        env->truncations[0] = 1;
     }
-
-    if (env->terminals[0] == 1) {
+    if (env->terminals[0] == 1 || env->truncations[0] == 1) {
         end_game(env);
         return;
     }
     
+    env->episode_return += env->rewards[0];
     compute_observations(env);
 }
 

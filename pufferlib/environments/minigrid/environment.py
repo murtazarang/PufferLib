@@ -14,12 +14,14 @@ ALIASES = {
 def env_creator(name='minigrid'):
     return functools.partial(make, name=name)
 
-def make(name, render_mode='rgb_array', buf=None, seed=0):
+def make(name, render_mode='rgb_array', max_episode_steps=None, buf=None, seed=0):
     if name in ALIASES:
         name = ALIASES[name]
 
     minigrid = pufferlib.environments.try_import('minigrid')
-    env = gymnasium.make(name, render_mode=render_mode)
+    # None keeps the limit of the env itself
+    kwargs = {} if max_episode_steps is None else {'max_steps': max_episode_steps}
+    env = gymnasium.make(name, render_mode=render_mode, **kwargs)
     env = MiniGridWrapper(env)
     env = pufferlib.EpisodeStats(env)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
@@ -38,7 +40,6 @@ class MiniGridWrapper:
         self.render_mode = 'rgb_array'
 
     def reset(self, seed=None, options=None):
-        self.tick = 0
         obs, info = self.env.reset(seed=seed)
         del obs['mission']
         return obs, info
@@ -46,9 +47,4 @@ class MiniGridWrapper:
     def step(self, action):
         obs, reward, done, truncated, info = self.env.step(action)
         del obs['mission']
-
-        self.tick += 1
-        if self.tick == 100:
-            done = True
-
         return obs, reward, done, truncated, info

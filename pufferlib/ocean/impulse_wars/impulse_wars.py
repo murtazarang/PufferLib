@@ -17,6 +17,10 @@ discAimToContAim = np.array([
 ], dtype=np.float32)
 
 
+# tells "not given" from an explicit None
+MODE_DEFAULT = object()
+
+
 class ImpulseWars(pufferlib.PufferEnv):
     def __init__(
         self,
@@ -27,6 +31,7 @@ class ImpulseWars(pufferlib.PufferEnv):
         sitting_duck: bool = False,
         continuous: bool = False,
         is_training: bool = True,
+        max_episode_steps: int | None = MODE_DEFAULT,
         human_control: bool = False,
         reward_win: float = 2.0,
         reward_self_kill: float = -1.0,
@@ -53,6 +58,13 @@ class ImpulseWars(pufferlib.PufferEnv):
             raise ValueError("num_agents must greater than 0 and less than or equal to num_drones")
         if enable_teams and (num_drones % 2 != 0 or num_drones <= 2):
             raise ValueError("enable_teams is only supported for even numbers of drones greater than 2")
+
+        # only training against scripted drones has a step limit
+        limited = is_training and num_drones != num_agents
+        if max_episode_steps is MODE_DEFAULT:
+            max_episode_steps = 900 if limited else None
+        if limited != (max_episode_steps is not None):
+            raise ValueError("max_episode_steps must be a number if is_training and num_drones != num_agents, else None")
 
         self.numDrones = num_drones
         self.continuous = continuous
@@ -109,6 +121,7 @@ class ImpulseWars(pufferlib.PufferEnv):
             enable_teams=enable_teams,
             sitting_duck=sitting_duck,
             is_training=is_training,
+            max_episode_steps=max_episode_steps or 0,
             continuous=continuous,
             reward_win=reward_win,
             reward_self_kill=reward_self_kill,

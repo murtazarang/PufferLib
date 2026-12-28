@@ -12,12 +12,13 @@ class Tetris(pufferlib.PufferEnv):
         use_deck_obs=True,
         n_noise_obs=10,
         n_init_garbage=4,
+        max_episode_steps=10000,
         render_mode=None, 
         log_interval=32,
         buf=None, 
         seed=0
     ):
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        self.single_observation_space = gymnasium.spaces.Box(low=0, high=3,
             shape=(n_cols*n_rows + 6 + 7 * 4 + n_noise_obs,), dtype=np.float32)
         self.single_action_space = gymnasium.spaces.Discrete(7)
         self.render_mode = render_mode
@@ -42,6 +43,7 @@ class Tetris(pufferlib.PufferEnv):
             use_deck_obs=use_deck_obs,
             n_noise_obs=n_noise_obs,
             n_init_garbage=n_init_garbage,
+            max_episode_steps=max_episode_steps,
         )
  
     def reset(self, seed=None):

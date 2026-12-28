@@ -108,15 +108,15 @@ void demo() {
     Level* levels = calloc(num_maps, sizeof(Level));
     PuzzleState* puzzle_states = calloc(num_maps, sizeof(PuzzleState));
 
-    srand(time(NULL));
+    unsigned int rng = time(NULL);
     
     for (int i = 0; i < num_maps; i++) {
-        int goal_height = rand() % 4 + 5;
+        int goal_height = rand_r(&rng) % 4 + 5;
         int min_moves = 10;
         int max_moves = 15;
         init_level(&levels[i]);
         init_puzzle_state(&puzzle_states[i]);
-        cy_init_random_level(&levels[i], goal_height, max_moves, min_moves, i);
+        cy_init_random_level(&levels[i], goal_height, max_moves, min_moves, &rng);
         levelToPuzzleState(&levels[i], &puzzle_states[i]);
     }
 
@@ -124,9 +124,11 @@ void demo() {
     env->num_maps = num_maps;
     env->all_levels = levels;
     env->all_puzzles = puzzle_states;
+    env->max_episode_steps = 61;
+    env->rng = rng;
 
-    int random_level = 5 + (rand() % 4);
-    init_random_level(env, random_level, 15, 10, rand());
+    int random_level = 5 + (rand_r(&env->rng) % 4);
+    init_random_level(env, random_level, 15, 10);
     c_reset(env);
     c_render(env);
     Client* client = env->client;
@@ -201,8 +203,9 @@ void demo() {
 void performance_test() {
     long test_time = 10;
     CTowerClimb* env = allocate();
-    int seed = 0;
-    init_random_level(env, 8, 25, 15, seed);
+    env->max_episode_steps = 61;
+    env->rng = 1;
+    init_random_level(env, 8, 25, 15);
     long start = time(NULL);
     int i = 0;
     while (time(NULL) - start < test_time) {

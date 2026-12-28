@@ -1,7 +1,7 @@
 #include "template.h"
 
 int main() {
-    Template env = {.size = 5};
+    Template env = {.size = 5, .rng = 1};
     env.observations = (unsigned char*)calloc(1, sizeof(unsigned char));
     env.actions = (int*)calloc(1, sizeof(int));
     env.rewards = (float*)calloc(1, sizeof(float));

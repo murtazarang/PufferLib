@@ -261,7 +261,6 @@ typedef struct Enduro {
     float tracking_crashed_penalty;
     float tracking_passed_cars;
     float tracking_passed_by_enemy;
-    float tracking_cars_to_pass;
     float tracking_days_completed;
     float tracking_days_failed;
     float tracking_collisions_player_vs_car;
@@ -274,9 +273,6 @@ typedef struct Enduro {
     int dayTimeIndex;
     int currentDayTimeIndex;
     int previousDayTimeIndex;
-    // RNG
-    unsigned int rng_state;
-    int reset_count;
     // Rewards
     // Reward flag for stepwise rewards if car passed && !crashed
     // Effectively spreads out reward for passing cars
@@ -284,8 +280,6 @@ typedef struct Enduro {
     float step_rew_car_passed_no_crash;
     float crashed_penalty;
     int continuous;
-
-    int seed;
 } Enduro;
 
 // Action enumeration
@@ -478,9 +472,6 @@ struct Client {
 };
 
 // Prototypes //
-// RNG
-unsigned int xorshift32(unsigned int *state);
-
 // Logging
 void add_log(Enduro* env);
 
@@ -522,16 +513,6 @@ void c_render(Enduro* env);
 void cleanup(GameState* gameState);
 
 // Function definitions //
-// RNG
-unsigned int xorshift32(unsigned int *state) {
-    unsigned int x = *state;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    *state = x;
-    return x;
-}
-
 void add_log(Enduro* env) {
     env->log.episode_return += env->tracking_episode_return;
     env->log.episode_length += env->tracking_episode_length;
@@ -542,7 +523,7 @@ void add_log(Enduro* env) {
     env->log.crashed_penalty += env->tracking_crashed_penalty;
     env->log.passed_cars += env->tracking_passed_cars;
     env->log.passed_by_enemy += env->tracking_passed_by_enemy;
-    env->log.cars_to_pass += env->tracking_cars_to_pass;
+    env->log.cars_to_pass += env->carsToPass;
     env->log.days_completed += env->tracking_days_completed;
     env->log.days_failed += env->tracking_days_failed;
     env->log.collisions_player_vs_car += env->tracking_collisions_player_vs_car;
@@ -553,38 +534,6 @@ void add_log(Enduro* env) {
 }
 
 void init(Enduro* env) {
-    env->rng_state = env->seed;
-    env->reset_count = 0;
-    env->last_road_left = -1.0f;
-    env->last_road_right = -1.0f;
-
-    if (env->rng_state == 0) { // Activate with seed==0
-        // Start the environment at the beginning of the day
-        env->rng_state = 0;
-        env->elapsedTimeEnv = 0.0f;
-        env->currentDayTimeIndex = 0;
-        env->previousDayTimeIndex = NUM_BACKGROUND_TRANSITIONS;
-    } else {
-        // Randomize elapsed time within the day's total duration
-        float total_day_duration = BACKGROUND_TRANSITION_TIMES[NUM_BACKGROUND_TRANSITIONS - 1];
-        env->elapsedTimeEnv = ((float)xorshift32(&env->rng_state) / (float)UINT32_MAX) * total_day_duration;
-
-        // Determine the current time index
-        env->currentDayTimeIndex = 0;
-        for (int i = 0; i < NUM_BACKGROUND_TRANSITIONS - 1; i++) {
-            if (env->elapsedTimeEnv >= env->dayTransitionTimes[i] &&
-                env->elapsedTimeEnv < env->dayTransitionTimes[i + 1]) {
-                env->currentDayTimeIndex = i;
-                break;
-            }
-        }
-
-        // Handle the last interval
-        if (env->elapsedTimeEnv >= BACKGROUND_TRANSITION_TIMES[NUM_BACKGROUND_TRANSITIONS - 1]) {
-            env->currentDayTimeIndex = NUM_BACKGROUND_TRANSITIONS - 1;
-        }
-    }
-
     env->numEnemies = 0;
     for (int i = 0; i < MAX_ENEMIES; i++) {
         env->enemyCars[i].lane = -1; // Default invalid lane
@@ -611,7 +560,6 @@ void init(Enduro* env) {
     env->collision_cooldown_car_vs_car = 0.0f;
     env->collision_cooldown_car_vs_road = 0.0f;
     env->action_height = ACTION_HEIGHT;
-    env->elapsedTimeEnv = 0.0f;
     env->enemySpawnTimer = 0.0f;
     env->enemySpawnInterval = 0.8777f;
     env->last_spawned_lane = -1;
@@ -663,29 +611,21 @@ void init(Enduro* env) {
     }
 
     // Randomize the initial time of day for each environment
-    if (env->rng_state == 0) {
-        env->elapsedTimeEnv = 0;
-        env->currentDayTimeIndex = 0;
-        env->dayTimeIndex = 0;
-        env->previousDayTimeIndex = 0;
-    } else {
-        float total_day_duration = BACKGROUND_TRANSITION_TIMES[15];
-        env->elapsedTimeEnv = ((float)rand_r(&env->rng_state) / (float)RAND_MAX) * total_day_duration;
-        env->currentDayTimeIndex = 0;
-        env->dayTimeIndex = 0;
-        env->previousDayTimeIndex = 0;
+    float total_day_duration = BACKGROUND_TRANSITION_TIMES[15];
+    env->elapsedTimeEnv = ((float)rand_r(&env->rng) / (float)RAND_MAX) * total_day_duration;
+    env->currentDayTimeIndex = 0;
+    env->dayTimeIndex = 0;
 
-        // Advance currentDayTimeIndex to match randomized elapsedTimeEnv
-        for (int i = 0; i < NUM_BACKGROUND_TRANSITIONS; i++) {
-            if (env->elapsedTimeEnv >= env->dayTransitionTimes[i]) {
-                env->currentDayTimeIndex = i;
-            } else {
-                break;
-            }
+    // Advance currentDayTimeIndex to match randomized elapsedTimeEnv
+    for (int i = 0; i < NUM_BACKGROUND_TRANSITIONS; i++) {
+        if (env->elapsedTimeEnv >= env->dayTransitionTimes[i]) {
+            env->currentDayTimeIndex = i;
+        } else {
+            break;
         }
-
-        env->previousDayTimeIndex = (env->currentDayTimeIndex > 0) ? env->currentDayTimeIndex - 1 : NUM_BACKGROUND_TRANSITIONS - 1;
     }
+
+    env->previousDayTimeIndex = (env->currentDayTimeIndex > 0) ? env->currentDayTimeIndex - 1 : NUM_BACKGROUND_TRANSITIONS - 1;
 
     env->road_scroll_offset = 1.0f;
     env->base_target_vanishing_point_x = 86.0f;
@@ -693,6 +633,8 @@ void init(Enduro* env) {
     env->parallaxFactor = 1.0f;
     env->dayCompleted = 0;
     env->lane = 1;
+    env->last_road_left = road_edge_x(env, env->player_y, 0, true);
+    env->last_road_right = road_edge_x(env, env->player_y, 0, false) - CAR_WIDTH;
     env->terminals[0] = 0;
 
     // Reset rewards and logs
@@ -706,26 +648,10 @@ void init(Enduro* env) {
     env->tracking_crashed_penalty = 0.0f;
     env->tracking_passed_cars = 0.0f;
     env->tracking_passed_by_enemy = 0.0f;
-    env->tracking_cars_to_pass = INITIAL_CARS_TO_PASS;
     env->tracking_days_completed = 0.0f;
     env->tracking_days_failed = 0.0f;
     env->tracking_collisions_player_vs_car = 0.0f;
     env->tracking_collisions_player_vs_road = 0.0f;
-
-    env->log.episode_return = 0.0f;
-    env->log.episode_length = 0.0f;
-    env->log.score = 0.0f;
-    env->log.reward = 0.0f;
-    env->log.step_rew_car_passed_no_crash = 0.0f;
-    env->log.crashed_penalty = 0.0f;
-    env->log.passed_cars = 0.0f;
-    env->log.passed_by_enemy = 0.0f;
-    env->log.cars_to_pass = INITIAL_CARS_TO_PASS;
-    env->log.days_completed = 0;
-    env->log.days_failed = 0;
-    env->log.collisions_player_vs_car = 0.0f;
-    env->log.collisions_player_vs_road = 0.0f;
-    env->log.n = 0.0f;
 }
 
 void allocate(Enduro* env) {
@@ -748,9 +674,6 @@ void c_close(Enduro* env) {
 // Called when a day is failed by player
 // Restarts the game at Day 1
 void reset_round(Enduro* env) {
-    // Preserve RNG state
-    unsigned int preserved_rng_state = env->rng_state;
-
     // Reset most environment variables
     env->score = 0;
     env->carsToPass = INITIAL_CARS_TO_PASS;
@@ -831,12 +754,10 @@ void reset_round(Enduro* env) {
     env->tracking_crashed_penalty = 0.0f;
     env->tracking_passed_cars = 0.0f;
     env->tracking_passed_by_enemy = 0.0f;
-    env->tracking_cars_to_pass = INITIAL_CARS_TO_PASS;
+    env->tracking_days_completed = 0.0f;
+    env->tracking_days_failed = 0.0f;
     env->tracking_collisions_player_vs_car = 0.0f;
     env->tracking_collisions_player_vs_road = 0.0f;   
-
-    // Restore preserved RNG state to maintain reproducibility
-    env->rng_state = preserved_rng_state;
 
     // Restart the environment at the beginning of the day
     env->elapsedTimeEnv = 0.0f;
@@ -845,15 +766,14 @@ void reset_round(Enduro* env) {
 
     // Reset flags and transient states
     env->dayCompleted = 0;
+    env->last_road_left = road_edge_x(env, env->player_y, 0, true);
+    env->last_road_right = road_edge_x(env, env->player_y, 0, false) - CAR_WIDTH;
 }
 
-// Reset all init vars; only called once after init
+// Reset all init vars
 void c_reset(Enduro* env) {
-    // No random after first reset
-    int reset_seed = (env->reset_count == 0) ? xorshift32(&env->rng_state) : 0;
-    env->rng_state = reset_seed;
     init(env);
-    env->reset_count += 1;
+    compute_observations(env);
 }
 
 unsigned char check_collision(Enduro* env, Car* car) {
@@ -930,9 +850,9 @@ void add_enemy_car(Enduro* env) {
     }
 
     // Randomly select a lane
-    int lane = possible_lanes[rand() % num_possible_lanes];
+    int lane = possible_lanes[rand_r(&env->rng) % num_possible_lanes];
     // Preferentially spawn in the last_spawned_lane 30% of the time
-    if (rand() % 100 < 60 && env->last_spawned_lane != -1) {
+    if (rand_r(&env->rng) % 100 < 60 && env->last_spawned_lane != -1) {
         lane = env->last_spawned_lane;
     }
     env->last_spawned_lane = lane;
@@ -944,14 +864,14 @@ void add_enemy_car(Enduro* env) {
         .last_x = car_x_in_lane(env, lane, VANISHING_POINT_Y),
         .last_y = VANISHING_POINT_Y,
         .passed = false,
-        .colorIndex = rand() % 6
+        .colorIndex = rand_r(&env->rng) % 6
     };
     // Ensure minimum spacing between cars in the same lane
     float depth = (car.y - VANISHING_POINT_Y) / (PLAYABLE_AREA_BOTTOM - VANISHING_POINT_Y);
     float scale = fmax(0.1f, 0.9f * depth + 0.1f);
     float scaled_car_length = CAR_HEIGHT * scale;
     // Randomize min spacing between 1.0f and 6.0f car lengths
-    float dynamic_spacing_factor = (rand() / (float)RAND_MAX) * 6.0f + 0.5f;
+    float dynamic_spacing_factor = (rand_r(&env->rng) / (float)RAND_MAX) * 6.0f + 0.5f;
     float min_spacing = dynamic_spacing_factor * scaled_car_length;
     for (int i = 0; i < env->numEnemies; i++) {
         Car* existing_car = &env->enemyCars[i];
@@ -1375,8 +1295,8 @@ void c_step(Enduro* env) {
             int num_to_spawn = 1;
 
             // Randomly decide to spawn more cars in a clump
-            if ((rand() / (float)RAND_MAX) < clump_probability) {
-                num_to_spawn = 1 + rand() % 2; // Spawn 1 to 3 cars
+            if ((rand_r(&env->rng) / (float)RAND_MAX) < clump_probability) {
+                num_to_spawn = 1 + rand_r(&env->rng) % 2; // Spawn 1 to 3 cars
             }
 
             // Track occupied lanes to prevent over-blocking
@@ -1386,7 +1306,7 @@ void c_step(Enduro* env) {
                 // Find an unoccupied lane
                 int lane;
                 do {
-                    lane = rand() % NUM_LANES;
+                    lane = rand_r(&env->rng) % NUM_LANES;
                 } while (occupied_lanes[lane]);
 
                 // Mark the lane as occupied
@@ -1418,15 +1338,19 @@ void c_step(Enduro* env) {
             env->rewards[0] += 1.0f;
             env->carsToPass = 300; // Always 300 after the first day
             env->dayCompleted = false;
-            add_log(env);
-                    
         } else {
             // Player failed to pass required cars, soft-reset environment
             env->tracking_days_failed += 1.0f;
             env->terminals[0] = true;
+            env->tracking_reward += env->rewards[0];
+            env->tracking_episode_return += env->rewards[0];
             add_log(env);
-            compute_observations(env); // Call compute_observations before reset to log
+            compute_observations(env);
+            if (env->final_observations) {
+                memcpy(env->final_observations, env->observations, OBSERVATIONS_MAX_SIZE*sizeof(float));
+            }
             reset_round(env); // Reset round == soft reset
+            compute_observations(env);
             return;
         }
     }
@@ -1438,18 +1362,16 @@ void c_step(Enduro* env) {
     }
 
     env->rewards[0] += env->crashed_penalty;
-    env->tracking_crashed_penalty = env->crashed_penalty;
-    env->tracking_step_rew_car_passed_no_crash = env->step_rew_car_passed_no_crash;
-    env->tracking_reward = env->rewards[0];
-    env->tracking_episode_return = env->rewards[0];
+    env->tracking_crashed_penalty += env->crashed_penalty;
+    env->tracking_step_rew_car_passed_no_crash += env->step_rew_car_passed_no_crash;
+    env->tracking_reward += env->rewards[0];
+    env->tracking_episode_return += env->rewards[0];
     env->tick++;
 
     float normalizedSpeed = fminf(fmaxf(env->speed, 1.0f), 2.0f);
     env->score += (int)normalizedSpeed;
     
     env->tracking_score = env->score;
-    int local_cars_to_pass = env->carsToPass;
-    env->tracking_cars_to_pass = (int)local_cars_to_pass;
 
     compute_observations(env);
 }
@@ -1612,14 +1534,14 @@ void update_road_curve(Enduro* env) {
 
     for (int i = 0; i < 3; i++) {
         // Generate random step thresholds
-        step_thresholds[i] = 1500 + rand() % 3801; // Random value between 1500 and 3800
+        step_thresholds[i] = 1500 + rand_r(&env->rng) % 3801; // Random value between 1500 and 3800
 
         // Generate a random curve direction (-1, 0, 1) with rules
         int direction_choices[] = {-1, 0, 1};
         int next_direction;
 
         do {
-            next_direction = direction_choices[rand() % 3];
+            next_direction = direction_choices[rand_r(&env->rng) % 3];
         } while ((last_direction == -1 && next_direction == 1) || (last_direction == 1 && next_direction == -1));
 
         curve_directions[i] = next_direction;

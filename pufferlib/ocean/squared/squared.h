@@ -64,7 +64,7 @@ void c_reset(Squared* env) {
     env->tick = 0;
     int target_idx;
     do {
-        target_idx = rand() % tiles;
+        target_idx = rand_r(&env->rng) % tiles;
     } while (target_idx == tiles/2);
     env->observations[target_idx] = TARGET;
 }
@@ -91,19 +91,29 @@ void c_step(Squared* env) {
     }
 
     int oob = env->r < 0 || env->c < 0 || env->r >= env->size || env->c >= env->size;
-    if (oob || (env->tick > 3*env->size && env->observations[env->r*env->size + env->c] != TARGET)) {
+    int pos = env->r*env->size + env->c;
+    if (oob || (env->tick > 3*env->size && env->observations[pos] != TARGET)) {
         env->terminals[0] = oob;
         env->truncations[0] = !oob;
         env->rewards[0] = -1.0;
+        if (!oob) {
+            env->observations[pos] = AGENT;
+        }
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, env->size*env->size*sizeof(unsigned char));
+        }
         add_log(env);
         c_reset(env);
         return;
     }
 
-    int pos = env->r*env->size + env->c;
     if (env->observations[pos] == TARGET) {
         env->terminals[0] = 1;
         env->rewards[0] = 1.0;
+        env->observations[pos] = AGENT;
+        if (env->final_observations) {
+            memcpy(env->final_observations, env->observations, env->size*env->size*sizeof(unsigned char));
+        }
         add_log(env);
         c_reset(env);
         return;

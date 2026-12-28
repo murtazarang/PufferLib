@@ -16,6 +16,7 @@ class Pacman(pufferlib.PufferEnv):
             max_mode_changes = 6,
             scatter_mode_length = 70,
             chase_mode_length = 140,
+            max_episode_steps = 10000,
             log_interval=128,
             buf=None, seed=0):
         
@@ -52,6 +53,7 @@ class Pacman(pufferlib.PufferEnv):
             max_mode_changes = max_mode_changes,
             scatter_mode_length = scatter_mode_length,
             chase_mode_length = chase_mode_length,
+            max_episode_steps = max_episode_steps,
         )
 
     def reset(self, seed=None):

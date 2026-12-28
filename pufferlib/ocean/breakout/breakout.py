@@ -15,7 +15,7 @@ class Breakout(pufferlib.PufferEnv):
             paddle_speed=620,
             continuous=False, log_interval=128,
             buf=None, seed=0):
-        self.single_observation_space = gymnasium.spaces.Box(low=0, high=1,
+        self.single_observation_space = gymnasium.spaces.Box(low=-0.2, high=1 + max_ball_speed/(60*width),
             shape=(10 + brick_rows*brick_cols,), dtype=np.float32)
         self.render_mode = render_mode
         self.num_agents = num_envs

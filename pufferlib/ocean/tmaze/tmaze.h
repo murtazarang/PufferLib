@@ -71,7 +71,7 @@ void add_log(TMaze* env) {
 // Required function
 void c_reset(TMaze* env) {
     memset(env->observations, WALL, 4*sizeof(unsigned char));
-    env->starting_state = rand() % 2 + 2; // 2 or 3 
+    env->starting_state = rand_r(&env->rng) % 2 + 2; // 2 or 3 
     // [current, front, left, right]
     env->observations[0] = env->starting_state;
     env->observations[1] = EMPTY;
@@ -112,6 +112,9 @@ void c_step(TMaze* env) {
         if (action == LEFT || action == RIGHT) {
             env->rewards[0] = (action == LEFT) ? left_reward : right_reward;
             env->terminals[0] = 1;
+            if (env->final_observations) {
+                memcpy(env->final_observations, env->observations, 4*sizeof(unsigned char));
+            }
             add_log(env);
             c_reset(env);
         }
