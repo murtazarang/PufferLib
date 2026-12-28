@@ -35,6 +35,11 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
   - The C envs draw other random numbers for the same seed.
   - slimevolley (Gym) plays the library's own opponent, which is stronger than the random one.
   - microrts has new observation and action spaces.
+- **Old fork bugs (user, 2026-12-28).** **BREAKING**: these fixes change rows, defaults or logs.
+  - Rows change in grid (`o`), asteroids (halves of a split asteroid can be hit), pong (score cells of `o`), moba (death and kill rewards), enduro (`crashed_penalty` is cleared), go (capture reward and ko) and battle (`attack_aa` hits only inside its angle).
+  - battle has the default `size_x = size_z = 4`, not 1, and a size that is too small for `num_armies` raises.
+  - g2048 also logs its curriculum episodes.
+  - A logged `episode_length` counts agent steps, and a logged `episode_return` is the sum of `r`.
 - **Env fixes.** The per-env fixes of VM sections 5.1 to 5.3 and 6: the Ocean C envs, the emulated creators (procgen, minihack, butterfly, classic_control, mpe2, open_spiel, tribal_village and others), and the families craftax, kinetix, mani_skill, smac, stable_retro, cogames, nmmo, griddly, microrts and test.
   - **New class for your approval (VM-D57):** `RetroSubprocessEnv` in the stable_retro creator. It runs each emulator in its own child process, started with `spawn`, and `close()` ends the child. Toy: `num_envs = 3` on Serial gives 3 child processes and 0 emulators in the main process.
 - **Wording for your approval (VM-D20):** the requirements of `specs/agent-rows/spec.md`.
@@ -65,5 +70,5 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
 - API: one new `make` keyword `compute_final_obs`; new creator argument `max_episode_steps`; deleted mujoco arguments `obs_norm`, `gamma`; deleted envs and families listed above.
 - Behaviour: rows of emulated envs, raw values for mujoco, procgen and classic_control, `spawn` start cost (about 0.7 s more to build 3 workers), and repeatable rows.
 - Consumers: casRL updates its catalog configs and its `DataScheduler` in its own change. That change is not part of this proposal.
-- Named limits that stay (VM 4.4): kinetix GPU rows can differ for one seed; procgen, vizdoom, dm_lab and pysquared give no valid final observation at any end; nethack, magent, smac and nmmo give none at a death; mani_skill repeats only for one worker layout.
+- Named limits that stay (VM 4.4): kinetix GPU rows can differ for one seed; procgen, vizdoom, dm_lab and pysquared give no valid final observation at any end; nethack, magent, smac and nmmo give none at a death; griddly gives none at a loss; mani_skill repeats only for one worker layout.
 - Not covered: the Python Ocean envs that no VM row names, for example `Bandit`, `Memory`, `Squared` and `Continuous` in `ocean/sanity.py` (VM-G8).

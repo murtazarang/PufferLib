@@ -109,10 +109,10 @@ The creator takes `max_episode_steps` in agent steps and converts it to the unit
 - [x] 4.6 mpe2, `E/mpe2/environment.py`: take `max_episode_steps`, default 25, and pass it as `max_cycles` (VM-D30); replace an action outside the agent's own space with 0 (VM-D51.2, `RA-D5`, VM-S20). Driver: `simple_speaker_listener_v4`, the speaker sends 4 for a whole episode: no error, and the listener's rows equal a run where it sends 0; its `action_mask` is `[1, 1, 1, 0, 0]` on every row. `simple_spread_v4` with `benchmark_data=True`: the infos of an end row hold `rew`, `collisions`, `min_dists` and `occupied_landmarks`, 3 values each.
 - [x] 4.7 magent, `E/magent/environment.py`: pass `max_cycles = N`, default 1000. A death gives the library's own view as `final_obs`, and nothing is changed for it (`RA-D10`, VM-D51.1). Driver, battle_v4, `N = 20`: a death row has `d = 1, m = 1` once, then `m = 0`; the living agents have `t = 1` on row 20.
 - [x] 4.8 butterfly, `E/butterfly/environment.py`: pass `max_cycles = N`, default 900; pass `render_mode='rgb_array'` to cooperative_pong (VM-D41). Driver, both games, `N = 20`: `o` of cooperative_pong is not all zeros.
-- [x] 4.9 dm_control, `E/dm_control/environment.py`: `task_kwargs={'time_limit': N × 0.025}` for walker, default 1000 steps. Driver: `N = 20` gives `t = 1` on row 20.
+- [x] 4.9 dm_control, `E/dm_control/environment.py`: `env._step_limit = N`, default 1000 steps. Driver: `N = 20` gives `t = 1` on row 20.
 - [x] 4.10 dm_lab, `E/dm_lab/environment.py:27-37`: `episodeLengthSeconds = N / 60`, default 1200 steps; `t` only when `lab.num_steps()` reaches the episode length, else `d` (`RA-A10`, D-N2); one generator per env that draws the seed of each episode (`RA-C12`). Use a fresh process per backend. No `final_obs` check: the source gives none (VM-D26). Driver: the end at the limit has `t = 1, d = 0`; the last apple before the limit has `d = 1, t = 0`; two runs with seed 123 are equal over two episodes. If `num_steps()` or the config does not act as VM says, stop and report it.
 - [x] 4.11 tribal_village, `E/tribal_village/environment.py`: wrap the env in the shim `TribalVillagePettingZoo` (D-Q14) and `PettingZooPufferEnv` (VM-D23, T1 to T3); take `max_episode_steps`, default 1000, and pass it as `max_steps` (VM-D30); draw a new Nim seed that is not 0 before each reset (`RA-C7`). Rename the key `max_steps` in `config/tribal_village.ini`; its value stays 512. Driver: 48 of 48 nonzero actions reach the env; at the limit the row holds `e6_o0` with `t = 1` and the next row has no flag; a dead agent has `d = 1` once, then `m = 0`; the maps of 3 episodes per lane differ.
-- [x] 4.12 crafter, `E/crafter/environment.py:21`: `length = N`, default 10000; `_step >= length` with a living player gives `t` (D-N2); `reset(seed)` sets `_seed` and `_episode = 0`; ordered object sets on the env instance (`RA-C10`). Driver: `N = 20` gives `t = 1, d = 0`; `reset(123)` and `reset(999)` differ; two runs with seed 7 are equal over 2000 rows. If the rows still differ, the fix is not complete: find the cause.
+- [x] 4.12 crafter, `E/crafter/environment.py:21`: `length = N`, default 10000; `_step >= length` with a living player gives `t` (D-N2); `reset(seed)` sets `_seed` and `_episode = 0`; sort the objects in `_balance_chunk` of the env instance by position (`RA-C10`). Driver: `N = 20` gives `t = 1, d = 0`; `reset(123)` and `reset(999)` differ; two runs with seed 7 are equal over 2000 rows. If the rows still differ, the fix is not complete: find the cause.
 - [x] 4.13 minigrid, `E/minigrid/environment.py:50-52`: delete the cut at step 100 and pass `max_steps = N`, by default the env's own limit, 196 for LavaGapS7 (D-N2, VM-S12). Driver: no end at step 100 when `N > 100`; the default gives `t = 1` on row 196; `N = 20` gives it on row 20; lava has `d = 1`.
 - [x] 4.14 minihack, `E/minihack/environment.py:45-46`: after `gym.make`, set `env.unwrapped._max_episode_steps = N`, default: the env's own `_max_episode_steps`, 350 for River (VM-S12); the limit gives `t` (D-N2); replace `_quit_game` with a no-op (VM-D31); one generator per env that calls `NLE.seed(core, disp, reseed=False)` before each game (`RA-C11`). Driver, River: the default gives 350 steps, and `N = 400` gives 400 steps; with `N = 20`, `final_obs` equals the row of a twin with `N = 1000`, the same seed and the same actions, for every key; two builds with seed 123 are equal over two episodes, and `e1_o0` differs from `e0_o0`.
 - [x] 4.15 nethack, `E/nethack/environment.py:390-411,674`: pass `N`, default 5000; the limit gives `t` (D-N2); the generator of 4.14 (`RA-C11`). A death gives an all-zero `final_obs`, and nothing is changed for it (`RA-A12`, VM-D51.1). Driver: `N = 20` gives `t = 1, d = 0` with a `final_obs` equal to a twin with a larger limit; a death has `d = 1`; `N = 8000` is not cut at 5000; two builds with seed 123 are equal over two episodes.
@@ -164,6 +164,39 @@ Repair only what is listed. Add no test. Needs 5.16.
 - [x] 7.3 Repair `tests/test_performance.py` (delete `:3`, `:9`, `:10` and the `nocturne` lines `:194-198`; `:154` uses `pufferlib.Suppress()`; `ocean` comes from `pufferlib`) and `tests/test_utils.py` (`gymnasium` in place of `gym`; delete `:5`; `pufferlib.Suppress()`; `gymnasium.make('CartPole-v1')`). Verification: both import in `default`.
 - [x] 7.4 Repair `tests/test_record_emulation.py` (`from pufferlib.ocean import env_creator`, with the name `'puffer_spaces'`) and `tests/test_cleanrl_utils.py` (keep `test_sample_logits`, with `gymnasium` and `pufferlib.pytorch.sample_logits`; delete `test_cleanrl_utils` and its imports). Verification: both import in `default`.
 - [x] 7.5 Delete `test_extensions.py`, `test_flatten.py`, `test_nested.py`, `test_namespace.py`, `test_policy_pool.py`, `pool/test_envpool.py` and `pool/test_multiprocessing.py` in `tests/`. Verification: a grep of `tests/` finds no import of `pufferlib.utils` or `pufferlib.exceptions`.
+
+## 7b. Old fork bugs (user, 2026-12-28)
+
+The user approved these fixes: "yes works, please get them fixed too". Source: `agent_docs/pufferlib/fork-apply/1798414742/Notes.md` in the casRL repo, lines "OldBugsOceanA", "OldBugsOceanB", "OldBugsMisc" and "CleanMisc". No library is patched.
+
+Rows change:
+
+- [x] 7b.1 grid: round the target cell of a move, so that `o` is not shifted by one cell.
+- [x] 7b.2 asteroids: set `radius_sq` of the second half of a split asteroid, so that it can be hit; `episode_length` in agent steps.
+- [x] 7b.3 pong: divide the scores in `o` as floats; `episode_return` is the sum of `r`.
+- [x] 7b.4 moba: clear the reward parts at the start of the step and add them up after all heroes moved, so that no death or kill reward of the step is lost.
+- [x] 7b.5 enduro: clear `crashed_penalty` after the crash.
+- [x] 7b.6 go: a capture keeps its reward; a move that breaks the ko rule gives no capture count and no reward; the ko check compares with the board before the last move.
+- [x] 7b.7 battle: `attack_aa` returns `false` outside its angle; default `size_x = size_z = 4`; a size that is too small for `num_armies` raises `pufferlib.APIUsageError`; `perf` is logged.
+
+Only logs, builds or helpers change:
+
+- [x] 7b.8 g2048: log the curriculum episodes too.
+- [x] 7b.9 breakout, whisker_racer and impulse_wars: `episode_length` in agent steps.
+- [x] 7b.10 pacman and slimevolley: `episode_return` is the sum of `r`.
+- [x] 7b.11 convert, convert_circle, onlyfish and target: one log entry per reward, with `episode_return` as the sum of `r`.
+- [x] 7b.12 boids: set `tick` to 0 after the loop over the boids, not inside it.
+- [x] 7b.13 terraform: log `quadrant_progress` as the mean over the quadrants.
+- [x] 7b.14 whisker_racer and blastar: correct `perf` (share of the sectors; float division).
+- [x] 7b.15 nmmo3: `safe_tile` makes its distance smaller when it finds no tile, so it always ends.
+- [x] 7b.16 drone: `drone.c` compiles.
+- [x] 7b.17 `emulation.py`: a plain `Discrete`, `MultiDiscrete` or `MultiBinary` observation keeps its shape and values.
+- [x] 7b.18 open_spiel: the observation bounds are `-inf..inf`, because the library states none.
+- [x] 7b.19 kinetix: `make(name)` uses `name`.
+- [x] 7b.20 slimevolley (Gym): the build keeps the state of the global NumPy generator.
+- [x] 7b.21 smac: `battle_won` is reported for every unit at the end of the game.
+- [x] 7b.22 `setup.py`: `NO_OCEAN=1` works.
+- [x] 7b.23 `tests/`: the grid part of `test_performance.py` runs `profile_puffer`, and its env names have the prefix `puffer_`; `test_record_emulation.py` has no `breakpoint()`.
 
 ## 8. Integration
 

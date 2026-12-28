@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the life of a `Serial` or `Multiprocessing` vector env behind `pufferlib.vector.make`: how it starts its workers and builds its envs, how it hands over the final observations, how a reset clears its buffers, how it reports a dead worker, and how it closes. Other backends are not changed (VM-D21).
+Defines the life of a `Serial` or `Multiprocessing` vector env behind `pufferlib.vector.make`: how it starts its workers and builds its envs, how it hands over the final observations, how a reset clears its buffers, how it reports a dead worker, and how it closes. Other backends are not changed (VM-D21). `Ray` runs `Serial` inside its actors, so each actor gives the rows and the seeds of `Serial`.
 
 ## ADDED Requirements
 

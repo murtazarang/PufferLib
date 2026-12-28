@@ -273,7 +273,6 @@ class GymnasiumPufferEnv(gymnasium.Env):
             if self.final_observations is not None:
                 self.final_observations[:] = self.observations
 
-            # Same-step reset, as native envs
             ob, _ = self.env.reset()
             if self.is_obs_emulated:
                 emulate(self.obs_struct, ob)

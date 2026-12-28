@@ -242,8 +242,6 @@ class Password(gymnasium.Env):
  
     def __init__(self, password_length=5, hard_fixed_seed=42):
         self.password_length = password_length
-        # Password problem requires a single fixed seed
-        # for all environments
         self.solution = np.random.RandomState(hard_fixed_seed).randint(
             0, 2, size=password_length).astype(np.float32)
         self.observation_space=gymnasium.spaces.Box(

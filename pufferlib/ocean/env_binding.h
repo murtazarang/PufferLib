@@ -142,34 +142,10 @@ static PyObject* env_init(PyObject* self, PyObject* args, PyObject* kwargs) {
     }
     env->truncations = PyArray_DATA(truncations);
 
-    PyObject* mask = PyTuple_GetItem(args, 5);
-    if (!PyObject_TypeCheck(mask, &PyArray_Type)) {
-        PyErr_SetString(PyExc_TypeError, "Masks must be a NumPy array");
-        return NULL;
-    }
-    PyArrayObject* masks = (PyArrayObject*)mask;
-    if (!PyArray_ISCONTIGUOUS(masks)) {
-        PyErr_SetString(PyExc_ValueError, "Masks must be contiguous");
-        return NULL;
-    }
-    if (PyArray_NDIM(masks) != 1) {
-        PyErr_SetString(PyExc_ValueError, "Masks must be 1D");
-        return NULL;
-    }
-    env->masks = PyArray_DATA(masks);
-
+    env->masks = PyArray_DATA((PyArrayObject*)PyTuple_GetItem(args, 5));
     PyObject* final_obs = PyTuple_GetItem(args, 6);
     if (final_obs != Py_None) {
-        if (!PyObject_TypeCheck(final_obs, &PyArray_Type)) {
-            PyErr_SetString(PyExc_TypeError, "Final observations must be a NumPy array or None");
-            return NULL;
-        }
-        PyArrayObject* final_observations = (PyArrayObject*)final_obs;
-        if (!PyArray_ISCONTIGUOUS(final_observations)) {
-            PyErr_SetString(PyExc_ValueError, "Final observations must be contiguous");
-            return NULL;
-        }
-        env->final_observations = PyArray_DATA(final_observations);
+        env->final_observations = PyArray_DATA((PyArrayObject*)final_obs);
     }
 
     PyObject* seed_arg = PyTuple_GetItem(args, 7);
@@ -422,33 +398,9 @@ static PyObject* vec_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         return NULL;
     }
 
-    PyObject* mask = PyTuple_GetItem(args, 5);
-    if (!PyObject_TypeCheck(mask, &PyArray_Type)) {
-        PyErr_SetString(PyExc_TypeError, "Masks must be a NumPy array");
-        return NULL;
-    }
-    PyArrayObject* masks = (PyArrayObject*)mask;
-    if (!PyArray_ISCONTIGUOUS(masks)) {
-        PyErr_SetString(PyExc_ValueError, "Masks must be contiguous");
-        return NULL;
-    }
-    if (PyArray_NDIM(masks) != 1) {
-        PyErr_SetString(PyExc_ValueError, "Masks must be 1D");
-        return NULL;
-    }
-
+    PyArrayObject* masks = (PyArrayObject*)PyTuple_GetItem(args, 5);
     PyObject* final_obs = PyTuple_GetItem(args, 6);
     PyArrayObject* final_observations = (PyArrayObject*)final_obs;
-    if (final_obs != Py_None) {
-        if (!PyObject_TypeCheck(final_obs, &PyArray_Type)) {
-            PyErr_SetString(PyExc_TypeError, "Final observations must be a NumPy array or None");
-            return NULL;
-        }
-        if (!PyArray_ISCONTIGUOUS(final_observations)) {
-            PyErr_SetString(PyExc_ValueError, "Final observations must be contiguous");
-            return NULL;
-        }
-    }
 
     // If kwargs is NULL, create a new dictionary
     if (kwargs == NULL) {

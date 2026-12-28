@@ -31,10 +31,8 @@ def make(name, max_episode_steps=None, buf=None, seed=0):
     pufferlib.environments.try_import('minihack')
     obs_key = minihack.base.MH_DEFAULT_OBS_KEYS + EXTRA_OBS_KEYS
     env = gym.make(name, observation_keys=obs_key, fix_moon_phase=True)
-    # None keeps the limit of the env itself
     if max_episode_steps is not None:
         env.unwrapped._max_episode_steps = max_episode_steps
-    # The quit keys overwrite the final observation
     env.unwrapped._quit_game = lambda observation, done: None
     env = MinihackWrapper(env, seed)
     return pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)
@@ -62,7 +60,6 @@ class MinihackWrapper:
     def step(self, action):
         obs, reward, done, truncated, info = self.env.step(action)
         if info['end_status'] == self.nle.StepStatus.ABORTED:
-            # At its limit NLE sets done and does not look at the task
             done = bool(self.nle._is_episode_end(self.nle.last_observation))
             truncated = not done
         self.obs = obs

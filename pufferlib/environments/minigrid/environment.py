@@ -19,7 +19,6 @@ def make(name, render_mode='rgb_array', max_episode_steps=None, buf=None, seed=0
         name = ALIASES[name]
 
     minigrid = pufferlib.environments.try_import('minigrid')
-    # None keeps the limit of the env itself
     kwargs = {} if max_episode_steps is None else {'max_steps': max_episode_steps}
     env = gymnasium.make(name, render_mode=render_mode, **kwargs)
     env = MiniGridWrapper(env)

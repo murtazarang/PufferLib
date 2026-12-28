@@ -9,7 +9,6 @@ from pufferlib import spaces
 from pettingzoo.utils.env import ParallelEnv
 
 import pufferlib
-import pufferlib.emulation
 
 
 HIGH = 100

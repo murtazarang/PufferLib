@@ -115,23 +115,7 @@ static inline void scale_speeds(Blastar* env) {
     env->enemy.enemy_speed *= SPEED_SCALE;
 }
 
-void compute_observations(Blastar* env) {
-    memset(env->observations, 0, env->num_obs * sizeof(float));
-    env->observations[0] = env->player.x / SCREEN_WIDTH;
-    env->observations[1] = env->player.y / SCREEN_HEIGHT;
-    env->observations[2] = env->enemy.x / SCREEN_WIDTH;
-    env->observations[3] = env->enemy.y / SCREEN_HEIGHT;
-    if (env->player.bullet.active) {
-        env->observations[4] = env->player.bullet.x / SCREEN_WIDTH;
-        env->observations[5] = env->player.bullet.y / SCREEN_HEIGHT;
-        env->observations[6] = 1.0f;
-    }
-    if (env->enemy.bullet.active) {
-        env->observations[7] = env->enemy.bullet.x / SCREEN_WIDTH;
-        env->observations[8] = env->enemy.bullet.y / SCREEN_HEIGHT;
-        env->observations[9] = 1.0f;
-    }
-}
+void compute_observations(Blastar* env);
 
 void c_reset(Blastar* env) {
     env->game_over = false;
@@ -195,6 +179,24 @@ void free_allocated(Blastar* env) {
 static inline void calculate_center(float x, float y, int width, int height, float* center_x, float* center_y) {
     *center_x = x + width / 2.0f;
     *center_y = y + height / 2.0f;
+}
+
+void compute_observations(Blastar* env) {
+    memset(env->observations, 0, env->num_obs * sizeof(float));
+    env->observations[0] = env->player.x / SCREEN_WIDTH;
+    env->observations[1] = env->player.y / SCREEN_HEIGHT;
+    env->observations[2] = env->enemy.x / SCREEN_WIDTH;
+    env->observations[3] = env->enemy.y / SCREEN_HEIGHT;
+    if (env->player.bullet.active) {
+        env->observations[4] = env->player.bullet.x / SCREEN_WIDTH;
+        env->observations[5] = env->player.bullet.y / SCREEN_HEIGHT;
+        env->observations[6] = 1.0f;
+    }
+    if (env->enemy.bullet.active) {
+        env->observations[7] = env->enemy.bullet.x / SCREEN_WIDTH;
+        env->observations[8] = env->enemy.bullet.y / SCREEN_HEIGHT;
+        env->observations[9] = 1.0f;
+    }
 }
 
 bool check_collision(float x1, float y1, float w1, float h1, float x2, float y2, float w2, float h2) {

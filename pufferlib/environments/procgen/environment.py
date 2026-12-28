@@ -7,7 +7,6 @@ import pufferlib
 import pufferlib.emulation
 import pufferlib.environments
 
-# Steps after which the library itself ends a level. All other games: 1000
 TIMEOUTS = {
     ('jumper', 'memory'): 2000,
     'bigfish': 6000,

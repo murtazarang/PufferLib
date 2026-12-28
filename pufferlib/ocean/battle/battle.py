@@ -25,7 +25,7 @@ class Battle(pufferlib.PufferEnv):
             raise pufferlib.APIUsageError('num_agents must be a multiple of num_armies')
         min_size = 0.5 + (2*(num_armies - 1))**0.5
         if min(size_x, size_z) < min_size:
-            raise ValueError(f'size_x and size_z must be at least {min_size} for {num_armies} armies')
+            raise pufferlib.APIUsageError(f'size_x and size_z must be at least {min_size} for {num_armies} armies')
 
         super().__init__(buf)
         c_envs = []

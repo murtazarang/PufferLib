@@ -22,10 +22,8 @@ def make(name, headless: bool = True, state_path=None, rom_path='pokemon_red.gb'
     # (pokegym/pyboy_binding.py:44), so build the env from the ROM's directory.
     with contextlib.chdir(os.path.dirname(os.path.abspath(rom_path))):
         env = Environment(rom_path=rom_path, headless=headless, state_path=state_path)
-    # The state file predates PyBoy's save format, so loading it keeps parts of
-    # the last episode. Load it once, then reset from a complete state. No state
-    # restores the LCD mode, so play one step first: it is the same after each.
     env.reset()
+    # A saved state does not restore the LCD mode, but one step always sets it
     env.step(0)
     env.reset()
     env.initial_state = io.BytesIO()
@@ -45,7 +43,6 @@ class RenderWrapper(gymnasium.Wrapper):
         return self.env.reset(max_episode_steps=self.max_episode_steps)
 
     def step(self, action):
-        # pokegym ends only at its limit and sets both flags there
         obs, reward, done, truncated, info = self.env.step(action)
         return obs, reward, False, truncated, info
 

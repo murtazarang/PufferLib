@@ -105,6 +105,7 @@ Rejected:
 
 - procgen, vizdoom, dm_lab and pysquared give none at any end. The libraries of the first three have no frame there. pysquared resets itself, and no fix fills its buffer.
 - nethack, magent, smac and nmmo give none at a death, but a valid one at a limit.
+- griddly gives none at a loss, but a valid one at a win or at a limit.
 
 The fork states this in its spec and raises no error for such a source. Toy: a user calls `make(..., compute_final_obs=True)` on coinrun; the buffer holds `e6_o0`, and the spec says that the value is not valid (VM-D20, rule 8).
 

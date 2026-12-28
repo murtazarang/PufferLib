@@ -69,7 +69,7 @@ An env with a settable step limit SHALL take the creator argument `max_episode_s
 
 #### Scenario: Seconds
 - **WHEN** dm_control walker, with a control step of 0.025 s, is built with `max_episode_steps=1000`
-- **THEN** the env gets a time limit of 25 s, and the episode ends after 1000 agent steps
+- **THEN** the episode ends after 1000 agent steps
 
 #### Scenario: Envs with their own name for the limit
 - **WHEN** mpe2, magent, butterfly, tribal_village, trash_pickup or terraform is built with `max_episode_steps=N`

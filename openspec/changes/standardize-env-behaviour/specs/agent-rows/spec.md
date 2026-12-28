@@ -346,7 +346,7 @@ When the caller asks with `compute_final_obs=True`, `final_obs` on every end row
 - **AND** in the River maps `final_obs` is `e5_o4` at the limit and at the goal
 
 ### Requirement: Each ended episode is reported once
-An env that reports episode sums SHALL report each ended episode once, with the sums of the whole episode, also when a limit cuts it. A report interval in the middle of an episode SHALL NOT split or drop its sums (VM-S21, D-Q5, VM-D49).
+An env that reports episode sums SHALL report each ended episode once, with the sums of the whole episode, also when a limit cuts it. A report interval in the middle of an episode SHALL NOT split or drop its sums (VM-S21, D-Q5, VM-D49). A logged `episode_length` SHALL count agent steps, not frames. A logged `episode_return` SHALL be the sum of the row rewards `r` of the episode (user, 2026-12-28).
 
 #### Scenario: blastar game with freezes
 - **WHEN** one blastar game with two freezes of 30 steps ends, and it is longer than the log interval (`RA-D8`)
@@ -368,6 +368,10 @@ An env that reports episode sums SHALL report each ended episode once, with the 
 #### Scenario: Lanes of a batched env
 - **WHEN** `e5` of lane `b1` ends after 4 steps in craftax, kinetix or mani_skill (`CX-V8`, `MS-M11`)
 - **THEN** `e5` is reported once, with its own length 4, and not as a mean over all lanes on each step
+
+#### Scenario: Length and return of a native env
+- **WHEN** `e5` of breakout with frameskip 4 ends with `e5_a3`, and its 4 rows have `r = 0, 1, 0, 2`
+- **THEN** its report adds `episode_length = 4`, not 16, and `episode_return = 3`
 
 #### Scenario: Length in agent steps
 - **WHEN** a stable_retro game has 363 agent steps (`SR-V2`)
