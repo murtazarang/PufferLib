@@ -46,7 +46,6 @@ class MinihackWrapper:
         self.observation_space = self.env.observation_space
         self.action_space = self.env.action_space
         self.close = self.env.close
-        self.close = self.env.close
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
@@ -61,6 +60,8 @@ class MinihackWrapper:
     def step(self, action):
         obs, reward, done, truncated, info = self.env.step(action)
         truncated = not done and self.nle._steps >= self.nle._max_episode_steps
+        if truncated:
+            info['end_status'] = self.nle.StepStatus.ABORTED
         self.obs = obs
         return obs, reward, done, truncated, info
 
