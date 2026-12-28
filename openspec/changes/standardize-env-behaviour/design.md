@@ -47,7 +47,8 @@ Some envs have a third shape. For example, impulse_wars returns `e5_o4` on row 4
 - casRL catalog configs for the Ocean envs and families outside its catalog (VM-I10).
 - Patches of external libraries (VM-D26, VM-D68).
 - A limit wrapper or a step counter around an env (D-Q2).
-- A `final_observations` buffer for the backend `Ray`. `make` raises if a caller asks for it there (VM-D21, decision 2).
+- Backends other than `Serial` and `Multiprocessing`. They are not changed (VM-D21).
+- Python Ocean envs, except the rows that VM names: pysquared, spaces, password, stochastic, performance and performance_empiric (VM-G8, D-N2, `RA-C1`, `RA-C14`, `RA-C15`, `RA-D4`).
 - Envs without a built binding: matsci, robocode, rocket_lander, tcg (VM-D48, group G4).
 - The policies in the families' `torch.py` files (VM 5.1).
 - Rows of a run that somebody renders. asteroids and tower_climb can differ there (VM 4.4).
@@ -85,17 +86,11 @@ Rejected:
 
 ### 2. The final observation is one more shared buffer (VM-D21 option A, VM-FF11, VM-D12a)
 
-`make(..., compute_final_obs=True)` allocates `vecenv.final_observations`. It has the shape, dtype and slots of `observations`. Every place that slices `observations` slices it in the same way. Without the keyword, `Serial` and `Multiprocessing` do not allocate it: the binding passes a null pointer, and native envs skip the copy.
+`make(..., compute_final_obs=True)` allocates `vecenv.final_observations`. It has the shape, dtype and slots of `observations`. Every place that slices `observations` slices it in the same way. Without the keyword, nobody allocates it: the binding passes a null pointer, and native envs skip the copy (VM-D21-R7).
 
 A row of it is valid only in the `recv()` whose `d` or `t` is set for that slot. Other rows keep old values, and nobody clears them. A clear would cost a write on each step.
 
 In a native env the order at each flag site is: compute the observation of the ended state, copy, reset, compute (D-Q10). Toy, cartpole: a copy before the first compute gives `e5_o3`, one step old, with no error. snake, nmmo3 and battle build observations once, after the respawn, so their step is restructured. 33 env headers need the copy (list in VM 5.1).
-
-`backend=PufferEnv`, the default of `make`, supports the keyword too (added detail, see the proposal). It returns one native env instance with no vector layer. The instance gets its buffers from `set_buffers(env, buf=None)` (`pufferlib/pufferlib.py:22-43`), and this path now also allocates `final_observations`: zeros, with the shape and dtype of `observations`. The env then fills it exactly as under `Serial`. Toy: one Cartpole instance has 2 lanes, and `e5_a3` ends `e5` in lane `b1`; `final_observations[b1] = e5_o4`.
-
-`set_buffers` runs in the constructor of the env, and the binding takes the pointers there. `make` cannot tell the constructor whether the caller asked. So such an instance always has the buffer and always makes the copy on end rows. The cost is one more observation array and one copy per end. `Serial` calls `set_buffers` for its own buffers too, so it says whether the caller asked.
-
-Only `Ray` does not support the keyword, because this change does not touch `Ray`. `compute_final_obs=True` with `Ray` makes `make` raise `pufferlib.APIUsageError`, its existing error for bad arguments, and the error names `Ray`. Reason: a caller must never read a buffer that nobody fills (VM-D21, VM-D12a).
 
 Why a buffer: the worker writes into shared memory before it sets its semaphore, as it does for `observations`. There is no pickling, and callers of `recv()` do not change.
 
@@ -159,7 +154,6 @@ Rejected: `MY_MASKS`, a switch per C env; the clear of VM-FF12 inside the bindin
 - Where a library reports its own limit as a terminal, the creator corrects the flag from the env's own state (D-N2). This must also happen for pokemon_red and vizdoom, which set both flags: "terminal wins" would turn their limit into `d = 1`.
 - The default is today's real length. Three C envs compare with `>` today, so their defaults are 61 (tower_climb), 1001 (shared_pool) and 901 (asteroids).
 - procgen has no settable limit. Its creator holds a table of the timeouts, labels the timeout as `t`, and takes `max_episode_steps=None`. `None` selects the timeout of the game. Any other number than that timeout raises `ValueError` (VM-D26, VM-D35). The step number that it keeps never ends an episode. Toy: coinrun with `None` or 1000 builds; coinrun with 500 raises.
-- Every env that takes `max_episode_steps` raises `ValueError` for a value below 1 (VM-S12). An episode has at least one action. Toy: `Cartpole(max_episode_steps=0)` raises.
 - impulse_wars resolves its default by mode: 900 in the limited mode (`is_training` and `num_drones != num_agents`), and `None` in every other mode. So a call that does not name the argument never raises, and the default is today's real length (VM-S12, VM-D34). Only an explicit value that does not fit the mode raises `ValueError` (VM-I12). Toy: self-play with 900 raises; self-play without the argument builds with no limit. An explicit `None` in the limited mode raises too, so the constructor uses a sentinel default: "not given" then differs from an explicit `None`.
 - g2048 gets no argument, because its cap grows during the episode (VM-D28). The clock of freeway is the task end, so it stays `d = 1` (VM-D53). ALE's Freeway-v5 also reports `terminated` there (ran).
 
@@ -232,7 +226,7 @@ Rejected: the two XLA options; an argument `deterministic=False` that lets any e
 - `Serial.send` copies the actions into `self.actions` and gives each env a slice of it. The copy also casts the type, as `Multiprocessing.send` does. In a worker the caller already passes that buffer, so there is no copy. Toy, cogames: the policy sends 1, 2, 3, and today each env does 0 (ran). The copy costs 0.4 µs for 6144 actions (ran).
 - `MultiBinary(n)` becomes `n` choices of 2, as Stable-Baselines3 treats it. Only the action path passes the `int32` type, so observation layouts do not change.
 - The creator replaces an illegal action where the library would raise: mpe2 uses action 0, smac uses "stop", open_spiel plays no move. checkers keeps its penalty `r = -1`, but the opponent does not move. An env whose game rule answers an illegal move keeps that rule: in connect4 the move loses the game.
-- For a `Box` action outside its bounds, each env keeps its own rule (added detail, see the proposal). mujoco keeps `ClipAction` (VM-FF21). This change adds no clip to another env.
+- The mujoco creator keeps `ClipAction`, which clips an action to its bounds (VM-FF21, VM 4.4).
 - slimevolley (Gym) plays against the library's own opponent, and the creator resets that opponent's memory at each env reset (VM-D51.3).
 
 Rejected: let mpe2 raise; a random opponent for slimevolley (VM-D51).
@@ -327,7 +321,6 @@ The change lands as one, but the work inside it has an order (VM 5.1, "Order of 
 | Text | What changes | Ids |
 |---|---|---|
 | `openspec/specs/ocean-episode-flags/spec.md` | the scenarios that name `MAX_STEPS`, `MAX_EPISODE_LENGTH`, `MAX_TICK` and `reset_frequency` use `max_episode_steps`. The defaults keep today's behaviour. Scenarios for the clock of freeway and the limit of drone are added | VM-K39, VM-K50 |
-| `openspec/specs/pettingzoo-reports/spec.md` | the field `dists` of `simple_adversary_v3` becomes `landmark_dists` and `goal_dist`, the names that the code reports since commit `92ca1aec`. The code does not change | — |
 | Archived design of `fix-native-episode-flags` | its non-goals (a final-observation buffer; the cartpole reward; the idle row of tripletriad; the repeated death reward of nmmo3; the dead drones of impulse_wars) are now in scope. Its rule "clear at the top of `c_step`, not centrally" stays | VM-N1, VM-K19, VM-K26 |
 | casRL's approved native-flags note | its list of changed native behaviours grows. The user approved each addition | VM-K36, VM-K41, VM-K49 |
 | casRL `modern-api.md`, D10 | the mpe2 creator takes `max_episode_steps` in place of `max_cycles` | VM-K38 |

@@ -8,6 +8,8 @@ Today the same `recv()` row means different things for different environments. N
 
 The user's decision (2026-12-27): "there is no "later" everything gets fixed to one standardized API, and behavior for all environments (think of it as a clean-up pass) for pufferlib API for all environments." This change is that clean-up pass. All the fixes land together, because a partial state would leave two meanings of a row.
 
+**Scope.** The change covers `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`. Other backends are not changed (VM-D21).
+
 Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_a3`. Row 4 holds the result of `e5_a3`. `e5_o4` is the final observation, and `e6_o0` is the first observation of the next episode.
 
 ## What Changes
@@ -36,13 +38,12 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
 - **Env fixes.** The per-env fixes of VM sections 5.1 to 5.3 and 6: the Ocean C envs, the emulated creators (procgen, minihack, butterfly, classic_control, mpe2, open_spiel, tribal_village and others), and the families craftax, kinetix, mani_skill, smac, stable_retro, cogames, nmmo, griddly, microrts and test.
   - **New class for your approval (VM-D57):** `RetroSubprocessEnv` in the stable_retro creator. It runs each emulator in its own child process, started with `spawn`, and `close()` ends the child. Toy: `num_envs = 3` on Serial gives 3 child processes and 0 emulators in the main process.
 - **Wording for your approval (VM-D20):** the requirements of `specs/agent-rows/spec.md`.
-- **Details this change adds where VM gives no exact rule:**
-  - Each env keeps its own rule for a continuous (`Box`) action outside its bounds. The no-op rule of VM-S20 is for discrete actions. Toy, HalfCheetah, bounds −1 to 1: the policy sends 1.5, and mujoco's `ClipAction`, which stays, gives the simulator 1.0.
-  - Every env that takes `max_episode_steps` raises `ValueError` for a value below 1 (VM 6.4 says 0 is not allowed).
-  - impulse_wars uses a sentinel default: not given means 900 in its limited mode and `None` in every other mode. An explicit value that does not fit the mode raises `ValueError` (VM-D34, VM-I12).
-  - `compute_final_obs=True` also works with `backend=PufferEnv`, the default of `make`: the native env allocates `final_observations` itself and fills it as under `Serial`. It has this buffer also when nobody asks. Only `Ray` raises `pufferlib.APIUsageError`.
-  - connect4, drone and freeway give a valid final observation at every end (OX-V1, OX-V10).
-  - The Python toys in `ocean/sanity.py` get their own generators, and the stale names in `microrts.ini` and `stable_retro.ini` are corrected.
+- **Details this change adds.** VM does not write these out, but its rules require each of them:
+  - impulse_wars: without the argument, `max_episode_steps` is 900 in the limited mode and `None` in every other mode. Source: the default is today's real length (VM-S12, VM 6.4), and 900 is valid only in the limited mode (VM-D34). An explicit `None` in the limited mode raises (VM-I12), so the constructor must tell "not given" from `None`.
+  - connect4, drone and freeway give a valid final observation at every end. Source: their headers are on the list of VM-FF11; `OX-V1` and `OX-V10` give the toy for connect4 and drone.
+  - `async_reset()` has the default `seed=None` on both backends. Source: VM-S17, `RA-C17`, and the user's words of 2026-12-28 about `async_reset()`.
+  - The fork defaults of trash_pickup (300) and terraform (8192) stay. Source: VM-S12; VM-D40 leaves the terraform numbers of the fork as they are.
+  - The `.ini` files that name a renamed or deleted argument follow it: `trash_pickup.ini`, `terraform.ini`, `tribal_village.ini` and `whisker_racer.ini`. Their values stay. Source: D-N3, VM-D30, `RA-C6`.
 - **Removals.** **BREAKING**: `ocean/tactical`, `ocean/drive` and the families gvgai, metta, minerl, links_awaken, gpudrive and trade_sim, with their install extras. The fork test files whose tested code is gone are deleted; six others are repaired so they run (VM-FF15).
 
 ## Capabilities
@@ -50,13 +51,13 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
 ### New Capabilities
 - `agent-rows`: what one `recv()` row, the row of one agent slot, holds for every env: reset timing, end flags, rewards and observations as raw values, masks and padding, the first row after `async_reset(seed)`, the final observation and the ends where it is not valid, and the episode reports.
 - `episode-limits`: how an env counts its own steps, the creator argument `max_episode_steps`, the flag a limit sets, and envs with no limit.
-- `env-seeds`: the seed formula, one random generator per env, and repeatable rows across backends and worker counts, with the named exceptions.
+- `env-seeds`: the seed formula, one random generator per env, and repeatable rows on both backends and with every worker count, with the named exceptions.
 - `env-actions`: how actions reach the env (values, types, `MultiBinary`), and the no-op rule for an action outside the legal set.
 - `vector-backends`: the `Serial` and `Multiprocessing` lifecycle: worker start method, the `compute_final_obs` keyword and its buffer, reset of the buffers, dead-worker detection, and `close()`.
 
 ### Modified Capabilities
 - `ocean-episode-flags`: native limits become the constructor argument `max_episode_steps`; flags and masks are cleared at the start of each step and survive the same-step reset; the cartpole step reward is paid on end rows too.
-- `pettingzoo-reports`: the infos of a step that ends and resets the env are the infos of that step, not of the automatic reset. The field names of `simple_adversary_v3` are corrected to those of the code: `landmark_dists` and `goal_dist` in place of `dists`.
+- `pettingzoo-reports`: the infos of a step that ends and resets the env are the infos of that step, not of the automatic reset.
 
 ## Impact
 
@@ -65,3 +66,4 @@ Toy used in all artifacts: lane `b1` plays episode `e5`. Its last action is `e5_
 - Behaviour: rows of emulated envs, raw values for mujoco, procgen and classic_control, `spawn` start cost (about 0.7 s more to build 3 workers), and repeatable rows.
 - Consumers: casRL updates its catalog configs and its `DataScheduler` in its own change. That change is not part of this proposal.
 - Named limits that stay (VM 4.4): kinetix GPU rows can differ for one seed; procgen, vizdoom, dm_lab and pysquared give no valid final observation at any end; nethack, magent, smac and nmmo give none at a death; mani_skill repeats only for one worker layout.
+- Not covered: the Python Ocean envs that no VM row names, for example `Bandit`, `Memory`, `Squared` and `Continuous` in `ocean/sanity.py` (VM-G8).

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how an environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing` counts and limits its own episode steps, how a user sets that limit, and which flag the limit writes. A consumer then needs only `d` and `t` and never counts steps itself.
+Defines how an environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing` counts and limits its own episode steps, how a user sets that limit, and which flag the limit writes. A consumer then needs only `d` and `t` and never counts steps itself. Other backends are not changed (VM-D21).
 
 ## ADDED Requirements
 
@@ -133,19 +133,8 @@ The `max_episode_steps` of one env SHALL NOT change the limit of another env in 
 - **WHEN** the Gymnasium `CartPole-v0` creator is built without `max_episode_steps`
 - **THEN** its limit is the integer 200, and the creator does not state `None`, because Gymnasium keeps its cut at 200 when it gets `None`
 
-### Requirement: A limit below 1 raises
-Every env that takes `max_episode_steps` SHALL raise `ValueError` when it is built with a number below 1 (VM-S12, VM-S13).
-
-#### Scenario: terraform with 0
-- **WHEN** terraform is built with `max_episode_steps=0`
-- **THEN** the constructor raises `ValueError`, and a user who wants no limit passes `None`
-
-#### Scenario: CartPole with a negative number
-- **WHEN** Ocean CartPole is built with `max_episode_steps=-1`
-- **THEN** the constructor raises `ValueError`
-
 ### Requirement: The impulse_wars limit fits its mode
-The limited mode of impulse_wars is `is_training` and `num_drones != num_agents`. Without the argument, `max_episode_steps` SHALL be 900 in the limited mode and `None` in every other mode, so the default never raises. An explicit value that does not fit the mode SHALL raise `ValueError` when the env is built: a number outside the limited mode, or `None` in it (VM-D34, VM-I12).
+The limited mode of impulse_wars is `is_training` and `num_drones != num_agents`. Without the argument, `max_episode_steps` SHALL be 900 in the limited mode and `None` in every other mode, so the default never raises. An explicit value that does not fit the mode SHALL raise `ValueError` when the env is built: a number outside the limited mode, or `None` in it (VM-S12, VM-D34, VM-I12).
 
 #### Scenario: Default in each mode
 - **WHEN** impulse_wars is built without `max_episode_steps`, once with `num_drones=2, num_agents=1, is_training=True` and once in self-play with `num_drones=2, num_agents=2`

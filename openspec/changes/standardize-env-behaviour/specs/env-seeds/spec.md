@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the seed of each environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`, the random generator that each environment owns, and what one seed repeats. The same seed and the same actions give the same rows on both backends and with every worker count, with the named exceptions.
+Defines the seed of each environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`, the random generator that each environment owns, and what one seed repeats. The same seed and the same actions give the same rows on both backends and with every worker count, with the named exceptions. Other backends are not changed (VM-D21).
 
 In this spec, `reset(s)` on a vector env means `vecenv.async_reset(s)` and then `recv()`.
 
@@ -29,7 +29,7 @@ The seed of an env SHALL be `1 + seed * total_envs + global_index`. `total_envs`
 - **THEN** the env seeds are 1 to 6, and the six envs drive six different tracks (RA-C6)
 
 ### Requirement: Every env owns its random generator
-Each env SHALL have its own random generator, set from its env seed. Every random draw of the env SHALL come from it: also a map, a track, an opponent, a bot or a day phase. A draw of one env SHALL NOT change the draws of another env. The one exception is mani_skill, in its own requirement below (VM-S15, RA-C1 to RA-C15, VM-D69).
+Each env SHALL have its own random generator, set from its env seed. Every random draw of the env SHALL come from it: also a map, a track, an opponent, a bot or a day phase. A draw of one env SHALL NOT change the draws of another env. The one exception is mani_skill, in its own requirement below (VM-S15, RA-C1 to RA-C15, VM-D69). The Python classes `Bandit`, `Memory`, `Squared` and `Continuous` of `ocean/sanity.py` are not part of this change (VM-G8).
 
 #### Scenario: breakout lanes are independent
 - **WHEN** two runs use the same seed and the same actions for breakout lane b1, but other actions for lane b0

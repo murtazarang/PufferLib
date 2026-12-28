@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the actions of a policy reach every environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`: each action arrives with its own value and type, and an action outside the legal set does no harm.
+Defines how the actions of a policy reach every environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`: each action arrives with its own value and type, and an action outside the legal set does no harm. Other backends are not changed (VM-D21).
 
 Names in this spec: row `k` holds the observation `o`, and the reward `r`, terminal flag `d`, truncation flag `t` and mask `m` of the action before it. Toy: lane `b1` plays episode `e5`. `e5_a3` ends `e5`, and row 4 holds its result. `e6_a0` is the action that the policy chooses from row 4.
 
@@ -55,17 +55,6 @@ An action inside the declared action space SHALL arrive at the env with the valu
 - **WHEN** the policy sends action 1 to the Ocean slimevolley env (`RA-D2`)
 - **THEN** the env reads 1.0, not 1.4e-45
 
-### Requirement: An env keeps its own rule for a continuous action outside its bounds
-For a continuous (`Box`) action outside the bounds of its action space, an env SHALL keep its own rule. The mujoco envs SHALL keep their clip to the bounds, `ClipAction` (added detail, see the proposal; VM-FF21 and VM 4.4 for mujoco).
-
-#### Scenario: HalfCheetah action above the bound
-- **WHEN** the policy sends 1.5 for a joint of HalfCheetah, whose bounds are −1 and 1
-- **THEN** the simulator gets 1.0 for that joint
-
-#### Scenario: HalfCheetah action inside the bounds
-- **WHEN** the policy sends 0.5 for that joint
-- **THEN** the simulator gets 0.5
-
 ### Requirement: MultiBinary is n choices of 2
 A `MultiBinary(n)` action space SHALL become `n` choices of 2 for the policy. The env SHALL get a row of `n` values, as the policy chose them (VM-S19, VM-FF18).
 
@@ -82,7 +71,7 @@ A `MultiBinary(n)` action space SHALL become `n` choices of 2 for the policy. Th
 - **THEN** the vector env builds, and each part keeps its own number of choices
 
 ### Requirement: An action outside the legal set is a no-op
-A discrete action outside the legal set of an agent SHALL be a no-op. It SHALL NOT crash the env. It SHALL NOT change the state of another agent. For a continuous action outside its bounds, the env keeps its own rule, as stated above (VM-S20, VM-D51.2).
+An action outside the legal set of an agent SHALL be a no-op. It SHALL NOT crash the env. It SHALL NOT change the state of another agent (VM-S20, VM-D51.2). The mujoco creator SHALL keep `ClipAction`, which clips an action to its bounds (VM-FF21, VM 4.4).
 
 #### Scenario: mpe2 speaker
 - **WHEN** the speaker of `simple_speaker_listener_v4` has 3 choices and sends action 4
@@ -92,6 +81,10 @@ A discrete action outside the legal set of an agent SHALL be a no-op. It SHALL N
 #### Scenario: smac unit
 - **WHEN** a living smac unit of `b1` sends an action whose mask is 0 (`SM-S9`)
 - **THEN** the unit stops, which is action 0 of the policy, and the worker does not crash
+
+#### Scenario: HalfCheetah action above the bound
+- **WHEN** the policy sends 1.5 for a joint of HalfCheetah, whose bounds are −1 and 1
+- **THEN** the simulator gets 1.0 for that joint, as today
 
 ### Requirement: An illegal open_spiel move is not played
 When the mover of an open_spiel game sends an action that is not legal, the environment SHALL NOT play a move. The board and the mover SHALL stay, the built-in opponent SHALL NOT move, and the row SHALL have `r = 0`, `d = 0` and `m = 1`. This holds for the one-player and the two-player class (VM-S20, VM-D51.2).
@@ -128,7 +121,7 @@ An env whose own game rule answers an illegal move SHALL keep that rule in place
 - **THEN** the agent loses the game, as the env's own rule says
 
 ### Requirement: The action mask shows the legal set of its row
-An action mask is the way for a policy to avoid illegal actions. In microrts, mpe2, open_spiel and smac, the `action_mask` in `o` SHALL show the legal actions of the state in that same `o`, also on the first row after an end (VM-S20, `MR1`, VM-FF2, D-Q9).
+An action mask is the way for a policy to avoid illegal actions. In microrts, mpe2 and open_spiel, the `action_mask` in `o` SHALL show the legal actions of the state in that same `o`, also on the first row after an end (VM-S20, `MR1`, VM-FF2, D-Q9).
 
 #### Scenario: microrts worker
 - **WHEN** a map cell of `b1` holds a worker with no enemy near

@@ -2,36 +2,21 @@
 
 ## Purpose
 
-Defines the life of a `Serial` or `Multiprocessing` vector env behind `pufferlib.vector.make`: how it starts its workers and builds its envs, how it hands over the final observations, how a reset clears its buffers, how it reports a dead worker, and how it closes. It also defines the final observations of `backend=PufferEnv`, which returns one native env instance with no vector layer.
+Defines the life of a `Serial` or `Multiprocessing` vector env behind `pufferlib.vector.make`: how it starts its workers and builds its envs, how it hands over the final observations, how a reset clears its buffers, how it reports a dead worker, and how it closes. Other backends are not changed (VM-D21).
 
 ## ADDED Requirements
 
 ### Requirement: compute_final_obs asks for the final observations
-`pufferlib.vector.make` SHALL take the boolean keyword `compute_final_obs`, default `False`, for the backends `Serial`, `Multiprocessing` and `PufferEnv`. With `True` the returned vector env SHALL have the attribute `final_observations`. With `False`, `Serial` and `Multiprocessing` SHALL NOT allocate the buffer, and their envs SHALL NOT copy a final observation (VM-D12a, VM-D21, VM-FF11).
+`pufferlib.vector.make` SHALL take the boolean keyword `compute_final_obs`, default `False`. With `True` the returned vector env SHALL have the attribute `final_observations`. With `False` the buffer SHALL NOT be allocated, and the envs SHALL NOT copy a final observation (VM-D12a, VM-D21, VM-FF11).
 
 #### Scenario: Buffer asked for
 - **WHEN** a user calls `make(creator, backend=Serial, num_envs=2, compute_final_obs=True)` with one agent per env
 - **THEN** `vecenv.final_observations` exists with the shape `[2, *obs_shape]`
 
 #### Scenario: Buffer not asked for
-- **WHEN** a user calls `make` with `Serial` or `Multiprocessing` and without `compute_final_obs`
+- **WHEN** a user calls `make` without `compute_final_obs`
 - **THEN** no final observation buffer is allocated
 - **AND** the rows of `recv()` equal the rows of a run with `compute_final_obs=True`
-
-### Requirement: A native env without a vector layer gives final observations
-A native env that is built with no buffers of a vector layer SHALL allocate its own `final_observations`: zeros, with the shape and the dtype of its `observations`. It SHALL fill the buffer as it does under `Serial`: compute, copy, reset. So `make` with `backend=PufferEnv` and `compute_final_obs=True` SHALL return an env whose `final_observations` is valid on end rows. This instance has the buffer also when the caller does not ask for it (VM-FF11; added detail, see the proposal).
-
-#### Scenario: Two cartpole lanes in one PufferEnv
-- **WHEN** a user calls `make(Cartpole, env_kwargs={'num_envs': 2}, backend=PufferEnv, compute_final_obs=True)`, and `e5_a3` ends `e5` in lane b1
-- **THEN** `final_observations[b1]` is `e5_o4` on row 4, and `observations[b1]` is `e6_o0`
-- **AND** `final_observations` has the shape and the dtype of `observations`
-
-### Requirement: Ray refuses compute_final_obs
-`pufferlib.vector.make` SHALL raise `pufferlib.APIUsageError`, as for its other invalid arguments, when it gets `compute_final_obs=True` with `backend=Ray`. The message SHALL name `Ray` (VM-D21).
-
-#### Scenario: Ray
-- **WHEN** a user calls `make` with `compute_final_obs=True` and `backend=Ray`
-- **THEN** `make` raises `pufferlib.APIUsageError`, and the message names `Ray`
 
 ### Requirement: final_observations has the layout of the observations
 After each `recv()`, `final_observations` SHALL have the shape, the dtype and the slots of the returned observations: row `j` of both is the same agent. A structured observation SHALL have the same flat form in both. `recv()` SHALL keep its 7 return values (VM-D21).

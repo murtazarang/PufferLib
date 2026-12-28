@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines what one row of `recv()` holds, with one meaning for every environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`, so that one training loop can treat all rows in the same way. `recv()` gives one row per agent slot, so an env with 3 agents fills 3 rows per step. Toy: 2 envs × 3 agents give 6 rows.
+Defines what one row of `recv()` holds, with one meaning for every environment behind `pufferlib.vector.make` with the backend `Serial` or `Multiprocessing`, so that one training loop can treat all rows in the same way. Other backends are not changed (VM-D21). `recv()` gives one row per agent slot, so an env with 3 agents fills 3 rows per step. Toy: 2 envs × 3 agents give 6 rows.
 
 Names in this spec: Row `k` of a lane is the row of one agent slot after step `k`. Row `k` holds the observation `o`, and the reward `r`, terminal flag `d`, truncation flag `t` and mask `m` of the action before it. `final_obs` is the row's slot in the `final_observations` buffer. Toy: lane `b1` plays episode `e5` with 4 actions. `e5_a3` ends `e5`, and row 4 holds its result. `e5_o4` is the final observation, and `e6_o0` is the first observation of the next episode. `reset(s)` on a vector env means `vecenv.async_reset(s)` and then `recv()`.
 
