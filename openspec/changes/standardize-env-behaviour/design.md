@@ -48,7 +48,7 @@ Some envs have a third shape. For example, impulse_wars returns `e5_o4` on row 4
 - Patches of external libraries (VM-D26, VM-D68).
 - A limit wrapper or a step counter around an env (D-Q2).
 - Backends other than `Serial` and `Multiprocessing`. They are not changed (VM-D21).
-- Python Ocean envs, except the rows that VM names: pysquared, spaces, password, stochastic, performance and performance_empiric (VM-G8, D-N2, `RA-C1`, `RA-C14`, `RA-C15`, `RA-D4`).
+- Python Ocean envs, except the rows that VM names: pysquared, spaces, password, stochastic, performance and performance_empiric (VM-G8, D-N2, `RA-C1`, `RA-C14`, `RA-C15`, `RA-D4`), and the old bugs of bandit, memory, squared and continuous (tasks 7b.48 to 7b.51).
 - Envs without a built binding: matsci, robocode, rocket_lander, tcg (VM-D48, group G4).
 - The policies in the families' `torch.py` files (VM 5.1).
 - Rows of a run that somebody renders. asteroids and tower_climb can differ there (VM 4.4).

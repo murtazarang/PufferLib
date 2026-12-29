@@ -1,7 +1,6 @@
 import gymnasium
 import pettingzoo
 import numpy as np
-import random
 import time
 
 
@@ -23,7 +22,7 @@ class Bandit(gymnasium.Env):
         self.num_actions = num_actions
         self.reward_scale = reward_scale
         self.reward_noise = reward_noise
-        self.hard_fixed_seed = hard_fixed_seed
+        self.solution_idx = np.random.RandomState(hard_fixed_seed).randint(0, num_actions)
         self.observation=np.ones(1, dtype=np.float32)
         self.observation_space=gymnasium.spaces.Box(
             low=-1, high=1, shape=(1,))
@@ -31,16 +30,7 @@ class Bandit(gymnasium.Env):
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
-        # Bandit problem requires a single fixed seed
-        # for all environments
-        seed = self.hard_fixed_seed
-
-        if seed is not None:
-            random.seed(seed)
-            np.random.seed(seed)
-
-        self.solution_idx = np.random.randint(0, self.num_actions)
-
+        super().reset(seed=seed)
         return self.observation, {}
 
     def step(self, action):
@@ -54,7 +44,7 @@ class Bandit(gymnasium.Env):
 
         reward_noise = 0
         if self.reward_noise != 0:
-            reward_noise = np.random.randn() * self.reward_scale
+            reward_noise = self.np_random.standard_normal() * self.reward_noise
 
         # Couples reward noise to scale
         reward = (reward + reward_noise) * self.reward_scale
@@ -85,16 +75,13 @@ class Memory(gymnasium.Env):
         self.render_mode = 'ansi'
 
     def reset(self, seed=None):
-        if seed is not None:
-            random.seed(seed)
-            np.random.seed(seed)
-
-        self.solution = np.random.randint(0, 2, size=self.horizon).astype(np.float32)
+        super().reset(seed=seed)
+        self.solution = self.np_random.integers(0, 2, size=self.horizon).astype(np.float32)
         self.solution[-(self.mem_length + self.mem_delay):] = -1
         self.submission = np.zeros(self.horizon) - 1
         self.tick = 1
 
-        return self.solution[0], {}
+        return self.solution[:1], {}
 
     def step(self, action):
         assert self.tick < self.horizon
@@ -120,7 +107,7 @@ class Memory(gymnasium.Env):
             info['score'] = np.all(
                 self.solution[:self.mem_length] == self.submission[-self.mem_length:])
 
-        return ob, reward, terminal, False, info
+        return np.array([ob], dtype=np.float32), reward, terminal, False, info
 
     def render(self):
         def _render(val):
@@ -442,9 +429,7 @@ class Squared(gymnasium.Env):
                 if x == 0 or y == 0 or x == grid_size - 1 or y == grid_size - 1]
 
     def reset(self, seed=None):
-        if seed is not None:
-            random.seed(seed)
-            np.random.seed(seed)
+        super().reset(seed=seed)
 
         # Allocating a new grid is faster than resetting an old one
         self.grid = np.zeros((self.grid_size, self.grid_size), dtype=np.float32)
@@ -452,7 +437,8 @@ class Squared(gymnasium.Env):
         self.agent_pos = (self.distance_to_target, self.distance_to_target)
         self.tick = 0
 
-        self.targets = random.sample(self.possible_targets, self.num_targets)
+        idxs = self.np_random.choice(len(self.possible_targets), self.num_targets, replace=False)
+        self.targets = [self.possible_targets[i] for i in idxs]
         for x, y in self.targets:
             self.grid[x, y] = 1
 
@@ -598,7 +584,7 @@ class Stochastic(gymnasium.Env):
 class Continuous(gymnasium.Env):
     def __init__(self, discretize=False):
         self.observation_space=gymnasium.spaces.Box(
-            low=-1, high=1, shape=(6,))
+            low=-2, high=2, shape=(6,))
         self.discretize = discretize
         if discretize:
             self.action_space=gymnasium.spaces.Discrete(4)
@@ -610,8 +596,9 @@ class Continuous(gymnasium.Env):
         self.client = None
 
     def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
         # pos_x, pos_y, vel_x, vel_y, target_x, target_y
-        self.state = 2*np.random.rand(6)-1
+        self.state = (2*self.np_random.random(6)-1).astype(np.float32)
         self.state[2:4] = 0
         self.tick = 0
 

@@ -225,6 +225,13 @@ Fixes of the branch review (`BranchReviewCore.md`, `BranchReviewOcean.md`, `Bran
 - [x] 7b.46 Config names that the creators accept: `starcraft.ini` `8m`; `butterfly.ini` `cooperative_pong_v6 knights_archers_zombies_v11`; `dm_control.ini` `walker`; `dm_lab.ini` `seekavoid_arena_01`. Verification: the names of butterfly, dm_control and dm_lab build and step on both backends; `8m` was not run here.
 - [x] 7b.47 Creators: delete an unused import (test), a comment (procgen) and wrong texts (griddly, smac).
 
+Python toys of `O/sanity.py`, which the user's fix of old bugs brings into this change. Verification of 7b.48 to 7b.51, both backends, 6 envs, 330 steps: Serial equals Multiprocessing with 3 workers, `reset(7)` two times gives equal rows, `reset(8)` differs, all rows and `final_obs` equal those of the bare class with the env seeds 43 to 48, one info per ended episode, and the global generators do not change.
+
+- [x] 7b.48 memory: the observation has the shape `(1,)` of its space, so the first reset no longer raises; own generator.
+- [x] 7b.49 continuous: the state is float32, so the first reset no longer raises; own generator, so `reset(seed)` uses the seed; the space is -2..2, because the last position of a lost episode passes 1 (at most 1.6 with full pushes from 401 starts).
+- [x] 7b.50 bandit: `make_bandit` accepts `seed`. The best arm is drawn once from `hard_fixed_seed`, as before; the reward noise comes from the own generator, so it is no longer the same number in every episode, and `reward_noise` sets its size.
+- [x] 7b.51 squared: `make_squared` no longer passes `seed` to the class; own generator for the targets.
+
 ## 7c. ocean/drive restored (user NX-4 B, 2026-12-28)
 
 The user chose option B of NX-4: drive comes back and meets the standard. tactical stays deleted. This replaces VM-D54 for drive. Source of the files: commit `50334841`; source of `dataset.py`: PufferLib 4.0.
