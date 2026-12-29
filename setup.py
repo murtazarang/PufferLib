@@ -197,7 +197,7 @@ if not NO_OCEAN:
             sources=[path],
             **extension_kwargs,
         )
-        for path in c_extension_paths if 'matsci' not in path
+        for path in c_extension_paths
     ]
     c_extension_paths = [os.path.join(*path.split('/')[:-1]) for path in c_extension_paths]
 
@@ -209,10 +209,6 @@ if not NO_OCEAN:
             impulse_include = 'pufferlib/ocean/impulse_wars/include'
             if impulse_include not in c_ext.include_dirs:
                 c_ext.include_dirs.append(impulse_include)
-
-        if 'matsci' in c_ext.name:
-            c_ext.include_dirs.append('/usr/local/include')
-            c_ext.extra_link_args.extend(['-L/usr/local/lib', '-llammps'])
 
 # Define cmdclass outside of setup to add dynamic commands
 cmdclass = {

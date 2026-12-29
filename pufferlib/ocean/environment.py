@@ -9,50 +9,6 @@ def lazy_import(module_path, attr):
     """
     return lambda *args, **kwargs: getattr(__import__(module_path, fromlist=[attr]), attr)(*args, **kwargs)
 
-def make_foraging(width=1080, height=720, num_agents=4096, horizon=512,
-        discretize=True, food_reward=0.1, render_mode='rgb_array'):
-    from .grid import grid
-    init_fn = grid.init_foraging
-    reward_fn = grid.reward_foraging
-    return grid.PufferGrid(width, height, num_agents,
-        horizon, discretize=discretize, food_reward=food_reward, init_fn=init_fn, reward_fn=reward_fn, render_mode=render_mode)
-
-def make_predator_prey(width=1080, height=720, num_agents=4096, horizon=512,
-        discretize=True, food_reward=0.1, render_mode='rgb_array'):
-    from .grid import grid
-    init_fn = grid.init_predator_prey
-    reward_fn = grid.reward_predator_prey
-    return grid.PufferGrid(width, height, num_agents,
-        horizon, discretize=discretize, food_reward=food_reward,
-        init_fn=init_fn, reward_fn=reward_fn,
-        render_mode=render_mode)
-
-def make_group(width=1080, height=720, num_agents=4096, horizon=512,
-        discretize=True, food_reward=0.1, render_mode='rgb_array'):
-    from .grid import grid
-    init_fn = grid.init_group
-    reward_fn = grid.reward_group
-    return grid.PufferGrid(width, height, num_agents,
-        horizon, discretize=discretize, food_reward=food_reward,
-        init_fn=init_fn, reward_fn=reward_fn,
-        render_mode=render_mode)
-
-def make_puffer(width=1080, height=720, num_agents=4096, horizon=512,
-        discretize=True, food_reward=0.1, render_mode='rgb_array'):
-    from .grid import grid
-    init_fn = grid.init_puffer
-    reward_fn = grid.reward_puffer
-    return grid.PufferGrid(width, height, num_agents,
-        horizon, discretize=discretize, food_reward=food_reward,
-        init_fn=init_fn, reward_fn=reward_fn,
-        render_mode=render_mode)
-
-def make_puffergrid(render_mode='raylib', vision_range=5,
-        num_envs=4096, num_maps=1000, max_map_size=9,
-        report_interval=128, buf=None):
-    return PufferGrid(render_mode, vision_range, num_envs,
-        num_maps, max_map_size, report_interval, buf)
-
 def make_continuous(discretize=False, buf=None, **kwargs):
     from . import sanity
     env = sanity.Continuous(discretize=discretize)
@@ -128,7 +84,6 @@ MAKE_FUNCTIONS = {
     'tetris': 'Tetris',
     'cartpole': 'Cartpole',
     'moba': 'Moba',
-    'matsci': 'Matsci',
     'memory': 'Memory',
     'boids': 'Boids',
     'drone': 'Drone',
