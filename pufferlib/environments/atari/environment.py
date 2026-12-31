@@ -47,8 +47,7 @@ def make(name, obs_type='grayscale', frameskip=4,
 
     if render_mode in ('human', 'raylib'):
         env = RaylibClient(env, action_set, frameskip, upscale)
-    else:
-        env = AtariPostprocessor(env) # Don't use standard postprocessor
+    env = AtariPostprocessor(env) # Don't use standard postprocessor
 
     if framestack > 1:
         env = gym.wrappers.FrameStackObservation(env, framestack)
@@ -89,7 +88,7 @@ class AtariPostprocessor(gym.Wrapper):
 
 class RaylibClient(gym.Wrapper):
     def __init__(self, env, action_set, frameskip=4, upscale=4):
-        self.env = env
+        super().__init__(env)
 
         self.keymap = {}
         for i, atn in enumerate(action_set):
