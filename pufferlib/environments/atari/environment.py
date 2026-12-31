@@ -187,6 +187,8 @@ class RaylibClient(gym.Wrapper):
             action = Action.RIGHT.value
         elif self.up():
             action = Action.UP.value
+        elif self.down():
+            action = Action.DOWN.value
         else:
             action = Action.NOOP.value
 
