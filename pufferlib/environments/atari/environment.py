@@ -45,13 +45,15 @@ def make(name, obs_type='grayscale', frameskip=4,
     if render_mode != 'human':
         env = pufferlib.ResizeObservation(env, downscale=2)
 
-    if framestack > 1:
-        env = gym.wrappers.FrameStack(env, framestack)
-
     if render_mode in ('human', 'raylib'):
         env = RaylibClient(env, action_set, frameskip, upscale)
     else:
         env = AtariPostprocessor(env) # Don't use standard postprocessor
+
+    if framestack > 1:
+        env = gym.wrappers.FrameStackObservation(env, framestack)
+        k, c, h, w = env.observation_space.shape
+        env = gym.wrappers.ReshapeObservation(env, (k*c, h, w))
 
     env = pufferlib.EpisodeStats(env)
     env = pufferlib.emulation.GymnasiumPufferEnv(env=env, buf=buf)

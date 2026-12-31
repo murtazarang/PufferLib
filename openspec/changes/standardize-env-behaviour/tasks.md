@@ -232,6 +232,8 @@ Python toys of `O/sanity.py`, which the user's fix of old bugs brings into this 
 - [x] 7b.50 bandit: `make_bandit` accepts `seed`. The best arm is drawn once from `hard_fixed_seed`, as before; the reward noise comes from the own generator, so it is no longer the same number in every episode, and `reward_noise` sets its size.
 - [x] 7b.51 squared: `make_squared` no longer passes `seed` to the class; own generator for the targets.
 - [x] 7b.52 Delete fork names that cannot run (user NX-13 A): `make_foraging`, `make_predator_prey`, `make_group`, `make_puffer`, `make_puffergrid` in `ocean/environment.py`; `config/ocean/oldgrid.ini`, `continuous.ini`, `matsci.ini`; the `matsci` key, `ocean/matsci/` and its `setup.py` lines. Check: `build_c` builds all 40 envs, every `MAKE_FUNCTIONS` key and `make_*` function imports, and `openspec validate --strict` passes.
+- [x] 7b.53 atari: `framestack` above 1 builds, with the frames on the channel axis from oldest to newest: `(k, 105, 80)` for grayscale, `(3k, 105, 80)` for RGB. Verification, both backends, pong and breakout, `framestack=4`: `o` and `final_obs` equal the stacks built from a twin with `framestack=1`, and `r`, `d`, `t`, `m` equal its rows; a reset fills the stack with the first frame; `reset(7)` two times gives equal rows; Serial equals Multiprocessing; limit 50 gives `t = 1` on rows 50 and 100. Rows with `framestack=1` are unchanged.
+- [x] 7b.54 `pufferlib.ResizeObservation` keeps the channels of an image, so atari with `obs_type='rgb'` builds and gives `(3, 105, 80)`. Verification: breakout rows equal every second pixel of ALE's own frames; grayscale rows are unchanged on both backends.
 
 ## 7c. ocean/drive restored (user NX-4 B, 2026-12-28)
 
